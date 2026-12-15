@@ -31,8 +31,8 @@ invented.
 - A Mac (Apple Silicon or Intel) with the native WhatsApp Desktop app signed in,
   the one that keeps its data in
   `~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared`.
-- Go, to build it (the version named in `go.mod`). There is no cgo, so no C
-  compiler, no database server and no other dependency.
+- Go, only if you build it from source (the version named in `go.mod`). There is
+  no cgo, so no C compiler, no database server and no other dependency.
 - It has only been tried against WhatsApp 26.45. WhatsApp changes its database
   without notice. If a command breaks after an update, open an issue with the
   output of `wa schema` (table and column names only, never chat content).
@@ -75,7 +75,16 @@ launchd ──starts──> wa-snapshot  (the only program with Full Disk Access
 
 ## Install
 
-There are no release downloads yet: build it from source.
+Two ways, and both end with `scripts/install.sh`.
+
+**From a release, no Go needed.** Download the archive for your Mac (`arm64` for
+Apple Silicon, `amd64` for Intel) and `SHA256SUMS` from the
+[latest release](https://github.com/baditaflorin/whatsapp-local/releases/latest),
+check it, unpack it and run the script. The release page has the exact
+commands. The programs are not signed by Apple: it says what that means for you
+(a browser download needs one `xattr` command, a `curl` download does not).
+
+**From source:**
 
 ```sh
 git clone https://github.com/baditaflorin/whatsapp-local.git
@@ -97,7 +106,7 @@ wa status
 wa doctor             # what is wrong with the setup, and the command that fixes it
 ```
 
-To upgrade, build again and run `scripts/install.sh` again. It keeps a timer set
+To upgrade, unpack the new release (or build again) and run `scripts/install.sh` again. It keeps a timer set
 with `wa schedule on`, and replaces `wa-snapshot` only when its own version
 changed, which is the only time you must grant access again. If you build
 `wa-snapshot` with a different Go version it is a different binary, and macOS may

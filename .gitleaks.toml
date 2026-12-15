@@ -1,0 +1,15 @@
+# Secret-scan settings (gitleaks). The default rules stay on; only the fake
+# tokens the admin page's tests use are allowed. They are made-up values that
+# stand in for the page key and never open anything.
+title = "whatsapp-local"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "fake page key and proofs used as test fixtures"
+paths = [
+  '''cmd/wa/admin_test\.go''',
+  '''cmd/wa/admin_acts_test\.go''',
+  '''cmd/wa/admin_service_test\.go''',
+]

@@ -1,0 +1,17 @@
+# Build output
+/dist/
+
+# Never commit WhatsApp data: snapshots, exports, copies of any database.
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+/snapshot/
+/exports/
+/data/
+
+.env
+.DS_Store
+._*

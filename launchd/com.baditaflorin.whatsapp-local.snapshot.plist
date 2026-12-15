@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template: scripts/install.sh fills __BIN__ and __LOGS__ and loads it.
+  No RunAtLoad and no StartInterval: the job runs only when `wa refresh`
+  asks launchd for it. `wa schedule on` adds a timer to the installed copy of
+  this file, as in
+    <key>StartInterval</key><integer>3600</integer>
+  and `wa schedule off` takes it out again. The tests read this example to
+  check that a setting inside a comment is not taken for a real one: keep it.
+  wa-snapshot copies snapshot.DefaultOnly and refuses key stores itself;
+  pass -only here only to narrow that list.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.baditaflorin.whatsapp-local.snapshot</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__BIN__/wa-snapshot</string>
+	</array>
+	<key>RunAtLoad</key>
+	<false/>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>LowPriorityIO</key>
+	<true/>
+	<key>Nice</key>
+	<integer>10</integer>
+	<key>StandardOutPath</key>
+	<string>__LOGS__/snapshot.log</string>
+	<key>StandardErrorPath</key>
+	<string>__LOGS__/snapshot.log</string>
+</dict>
+</plist>

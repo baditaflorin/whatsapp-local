@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem or data leak
+    url: https://github.com/baditaflorin/whatsapp-local/security/advisories/new
+    about: Report it privately. Never put real chats, names, numbers or your page key in a public issue.

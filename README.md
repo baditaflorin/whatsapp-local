@@ -145,6 +145,8 @@ wa open "Maya" --text "Hi! Are you coming in May?"
                                       # opens your chat with Maya in WhatsApp
                                       # with the text typed in; you press Send
 wa open +447700900123 --print          # just print the whatsapp:// link
+wa pace                               # new chats wa opened in the last hour and
+                                      # day, against its limits
 wa schema                             # tables of this WhatsApp version
 wa sql "SELECT count(*) FROM ZWAMESSAGE"
 ```
@@ -599,10 +601,17 @@ with a tool and a provider you are willing to show your chats to.
 - `wa` never sends anything: `wa open` and `wa draft open` open a chat with text
   typed in, and you read it and press Send. Outreach rounds (`wa campaign`) make
   drafts for you to open one by one, with limits (five people per same text, 25
-  openings a day, nobody you never wrote to or share a group with). WhatsApp
-  restricts unsolicited and bulk messages and can ban a number for them. The
-  limits are a seatbelt, not permission: what you send, and to whom, is your
-  responsibility.
+  openings a day, nobody you never wrote to or share a group with).
+- Every chat `wa` opens with someone who has never written to you (`wa open`,
+  `wa draft open`, a draft's Open in WhatsApp on the page) also counts against
+  a pace: at most 8 an hour, 25 a day and a minute apart. `wa pace` shows the
+  count; `--force` goes past it in the terminal, the page cannot. Replies to
+  people who wrote to you are not counted. WhatsApp publishes no numbers, so
+  these are cautious guesses, and `wa` sees only what it opens itself: a chat
+  you open in WhatsApp, on your phone or with another tool is not counted.
+- WhatsApp restricts unsolicited and bulk messages and can block or ban a number
+  for them. The limits are a seatbelt, not permission: what you send, and to
+  whom, is your responsibility.
 - Desktop notices say counts only. `wa schedule`, `wa admin install` and
   `wa notify` change what runs on this Mac, so they are never MCP tools.
 
@@ -619,6 +628,9 @@ with a tool and a provider you are willing to show your chats to.
   three minutes of low-priority work on the author's copy). Skipping a copy when
   WhatsApp wrote nothing needs a change inside `wa-snapshot`, which costs a new
   Full Disk Access grant, so it is not done.
+- The pace does not count the page's plain Open chat link (people waiting to be
+  let into a group): the browser opens that chat without asking wa. Counting it
+  needs a seventh page action, which is the author's call (AGENTS.md rule 10).
 - The page cannot see which draft you sent: Open in WhatsApp records the
   opening, and `wa refresh && wa draft sync` finds the message afterwards.
 - A desktop notice cannot be made clickable with `osascript`; it says how to

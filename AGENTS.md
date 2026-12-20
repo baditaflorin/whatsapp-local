@@ -20,7 +20,9 @@ someone's Mac. The data here is other people's private conversations.
    in, and the person reads it and presses Send. Nothing may press Send for
    them (no clicks, keystrokes or scripts). An agent runs `wa open` only when
    the user asked, in this conversation, for that text to that person.
-   `wa draft open` is the same action for a saved draft.
+   `wa draft open` is the same action for a saved draft. Both count a chat
+   with someone who never wrote to you against a pace (`wa pace`), and an
+   agent never passes `--force` to get past it on its own judgment.
 5. **Drafts are chat content too.** `state.json` holds what the person means
    to write to people: never copy it, or a draft's text, off their machine,
    into the repository, a test fixture or a log. An agent writes a draft (`wa

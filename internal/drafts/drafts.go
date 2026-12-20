@@ -85,6 +85,8 @@ type State struct {
 	// Suggested replies: their own list and numbers, never drafts.
 	NextSuggestionID int          `json:"next_suggestion_id,omitempty"`
 	Suggestions      []Suggestion `json:"suggestions,omitempty"`
+	// Pace is when wa opened a chat with someone who never wrote to you (pace.go).
+	Pace []Opening `json:"pace,omitempty"`
 }
 
 // DefaultPath is wa's state file. WA_STATE_FILE overrides it. It holds text

@@ -1,6 +1,6 @@
 package main
 
-// The actions of the admin page: POST /api/act/NAME for the six names in
+// The actions of the admin page: POST /api/act/NAME for the seven names in
 // adminActs and nothing else. Each one runs an existing wa command in this
 // process, through the same adminExec as the reads, and changes only wa's own
 // state file (state.json): it never opens WhatsApp or the clipboard, sends,
@@ -59,6 +59,7 @@ var adminActs = map[string]adminAct{
 	"draft_edit":   {tool: adminTool("draft_edit")},
 	"draft_drop":   {tool: adminTool("draft_drop"), listed: map[string]string{"id": "ids"}},
 	"draft_opened": {tool: adminOpenedTool},
+	"chat_opened":  {tool: adminChatOpenedTool},
 	// Accepting or dropping a suggested reply is the person's decision, so these
 	// are the page's and the terminal's, never MCP tools (mcpForbidden refuses them).
 	"suggest_accept": {tool: adminSuggestTool("accept", "Turns a suggested reply into a draft.")},
@@ -77,10 +78,20 @@ var adminOpenedTool = mcpTool{name: "draft_opened", cmd: "draft", verb: []string
 	args: []mcpArg{adminToolArg("draft_edit", "id")},
 	desc: "Records that a draft was opened in WhatsApp." + mcpLocalOnly}
 
+// adminChatOpenedTool is `wa pace opened CHAT`: the page's Open chat link, and
+// the o key for a chat with no draft, ask it before they open the chat, which
+// counts a chat with someone who never wrote to you against the pace or
+// refuses. It is not in mcpTools and mcpForbidden refuses it. The page cannot
+// pass --force.
+var adminChatOpenedTool = mcpTool{name: "chat_opened", cmd: "pace", verb: []string{"opened"}, write: true,
+	args: []mcpArg{mcpChatPos},
+	desc: "Counts a chat opened from the page against the pace." + mcpLocalOnly}
+
 // adminActCommands is every command line an action may run: the command, and
-// for draft the verb. Whatever the table says, nothing else runs.
+// for draft, pace and suggest the verb. Whatever the table says, nothing else
+// runs.
 var adminActCommands = map[string]bool{"done": true, "draft edit": true, "draft drop": true, "draft opened": true,
-	"suggest accept": true, "suggest drop": true}
+	"pace opened": true, "suggest accept": true, "suggest drop": true}
 
 func adminTool(name string) mcpTool {
 	t, ok := mcpFind(name)
@@ -98,13 +109,13 @@ func adminToolArg(tool, arg string) mcpArg {
 	return a
 }
 
-// adminActAllowed is whether argv (the command first) is one of the six.
+// adminActAllowed is whether argv (the command first) is one of the seven.
 func adminActAllowed(argv []string) bool {
 	if len(argv) == 0 {
 		return false
 	}
 	key := argv[0]
-	if (key == "draft" || key == "suggest") && len(argv) > 1 {
+	if (key == "draft" || key == "suggest" || key == "pace") && len(argv) > 1 {
 		key += " " + argv[1]
 	}
 	return adminActCommands[key]

@@ -13,7 +13,7 @@ to AI tools.
   `*.example`, and the cast in `internal/demo`.
 - **To look at the page or take a screenshot, use `wa admin --demo`.** It builds a
   made-up world in a temporary folder and never opens your own chats.
-- **Keep it read-only.** The page has six fixed actions and a test that pins
+- **Keep it read-only.** The page has seven fixed actions and a test that pins
   them; `wa` never sends anything. A change that adds an action, a network call
   or a way to send needs a discussion first.
 - **Do not touch `internal/paths` or `cmd/wa-snapshot` casually.** Any change

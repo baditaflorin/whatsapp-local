@@ -123,7 +123,7 @@ func parseQuery(q string) (map[string][]string, error) {
 }
 
 // The page may GET these commands and no other: each only reads. (What it may
-// change is the six actions of admin_acts.go, pinned in admin_acts_test.go;
+// change is the seven actions of admin_acts.go, pinned in admin_acts_test.go;
 // a POST to any of these routes is a 405, checked there and below.)
 func TestAdminRoutesOnlyRead(t *testing.T) {
 	readOnly := map[string]bool{

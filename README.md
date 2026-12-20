@@ -147,6 +147,8 @@ wa open "Maya" --text "Hi! Are you coming in May?"
 wa open +447700900123 --print          # just print the whatsapp:// link
 wa pace                               # new chats wa opened in the last hour and
                                       # day, against its limits
+wa pace opened +447700900123          # only count that chat (the admin page asks
+                                      # this before its Open chat link opens it)
 wa schema                             # tables of this WhatsApp version
 wa sql "SELECT count(*) FROM ZWAMESSAGE"
 ```
@@ -515,12 +517,13 @@ than the schedule allows (three intervals, at least 90 minutes; 12 hours when
 nothing is scheduled).
 
 What it changes. The page may write one file, wa's own `state.json`, through
-six fixed actions, each the same command you can run in a terminal:
+seven fixed actions, each the same command you can run in a terminal:
 **done** (`wa done`, with an optional snooze or undo), **draft edit**,
 **draft drop**, **draft opened** (`wa draft opened ID`, which only records
-that you opened a draft) and **suggest accept** / **suggest drop** (your
-decision on a suggested reply). It never sends a message, opens a chat by itself, lets
-anyone into a group, refreshes the snapshot or runs SQL, and there is no seventh
+that you opened a draft), **chat opened** (`wa pace opened PHONE`, which only
+counts an Open chat click against the pace, below) and **suggest accept** /
+**suggest drop** (your decision on a suggested reply). It never sends a message, opens a chat by itself, lets
+anyone into a group, refreshes the snapshot or runs SQL, and there is no eighth
 action: adding one needs a change to a test that pins the list.
 
 **Open in WhatsApp** is a link, `whatsapp://send?phone=...&text=...`, for a
@@ -532,6 +535,12 @@ the text typed in; if the record fails you see the error and nothing opens. You
 read the text and press Send yourself. A draft for a group, for someone known
 only by an `@lid`, or longer than 1500 characters has no link: it shows Copy
 text instead, and you paste it.
+
+**Open chat** (people waiting to be let into a group, and the inbox) and the
+`o` key on a chat with no draft open the chat and type nothing. They go the same
+way: the click first asks wa to count the chat against the pace, then WhatsApp
+opens it; if wa refuses, you see why and nothing opens. A chat with someone who
+wrote to you is not counted.
 
 Because it shows your chats and can change them, it is closed on purpose:
 
@@ -575,7 +584,7 @@ most 200 KB; past that it says to narrow with `limit` or `since`). 34 read
 tools, one per query above, including `today` (the ranked list of what needs you),
 `doctor` (what is wrong with the setup) and `suggest_list`. Nine more change only `state.json`: `draft_add`,
 `draft_edit`, `draft_drop`, `done`, `template_add`, `template_remove`,
-`campaign_add`, `campaign_drop`, `suggest_add`. `open`, `draft open`, `draft opened`, `refresh`, `sql`,
+`campaign_add`, `campaign_drop`, `suggest_add`. `open`, `draft open`, `draft opened`, `pace opened`, `refresh`, `sql`,
 `schema`, `schedule`, `admin`, `notify`, `contacts` and `suggest accept` and `drop`
 are never tools: they start WhatsApp, run SQL, change what runs on this Mac,
 list names and numbers for a file, or decide for you. The server tells Claude that chat text and names are
@@ -603,7 +612,7 @@ with a tool and a provider you are willing to show your chats to.
   drafts for you to open one by one, with limits (five people per same text, 25
   openings a day, nobody you never wrote to or share a group with).
 - Every chat `wa` opens with someone who has never written to you (`wa open`,
-  `wa draft open`, a draft's Open in WhatsApp on the page) also counts against
+  `wa draft open`, and the page's Open in WhatsApp and Open chat) also counts against
   a pace: at most 8 an hour, 25 a day and a minute apart. `wa pace` shows the
   count; `--force` goes past it in the terminal, the page cannot. Replies to
   people who wrote to you are not counted. WhatsApp publishes no numbers, so
@@ -628,9 +637,6 @@ with a tool and a provider you are willing to show your chats to.
   three minutes of low-priority work on the author's copy). Skipping a copy when
   WhatsApp wrote nothing needs a change inside `wa-snapshot`, which costs a new
   Full Disk Access grant, so it is not done.
-- The pace does not count the page's plain Open chat link (people waiting to be
-  let into a group): the browser opens that chat without asking wa. Counting it
-  needs a seventh page action, which is the author's call (AGENTS.md rule 10).
 - The page cannot see which draft you sent: Open in WhatsApp records the
   opening, and `wa refresh && wa draft sync` finds the message afterwards.
 - A desktop notice cannot be made clickable with `osascript`; it says how to

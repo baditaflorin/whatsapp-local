@@ -19,7 +19,7 @@ project with no promised response time and no bounty.
   (it must not: `internal/policy` pins it).
 - The page (`wa admin`) showing chats to a page, program or user that does not
   hold the key, a way around its checks, or a way to make it send, open or
-  change more than its six fixed actions.
+  change more than its seven fixed actions.
 - The Private view (`wa admin --private`) showing a name, number or message.
 - `wa-snapshot` copying a file it must refuse (the key stores), or writing to
   WhatsApp's container.

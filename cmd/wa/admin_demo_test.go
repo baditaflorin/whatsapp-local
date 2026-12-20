@@ -271,14 +271,24 @@ func TestDemoPageNeverLaunchesWhatsApp(t *testing.T) {
 	if !strings.Contains(adminDemoMeta, `name="wa-demo"`) {
 		t.Errorf("the server marker is %s", adminDemoMeta)
 	}
-	for _, c := range []struct{ guard, launch string }{
-		{"if (demo) { flash('ok', DEMO_OPENED); return; }", "  location.href = url;"},
-		{"if (chat && demo) flash('ok', DEMO_OPENED);", "else if (chat) location.href = chat;"},
+	// Each of the two places that navigate says what it would have opened, in the
+	// demo, before it navigates.
+	for _, c := range []struct{ fn, guard string }{
+		{"async function openDraft(", "if (demo) { flash('ok', DEMO_OPENED); return; }"},
+		{"async function openChat(", "if (demo) { flash('ok', DEMO_OPENED_CHAT); return; }"},
 	} {
-		g, l := strings.Index(src, c.guard), strings.Index(src, c.launch)
-		if g < 0 || l < 0 || g > l {
-			t.Errorf("%q must come before %q (at %d and %d)", c.guard, c.launch, g, l)
+		i := strings.Index(src, c.fn)
+		if i < 0 {
+			t.Fatalf("no %s", c.fn)
 		}
+		body := src[i : i+strings.Index(src[i:], "\n}\n")]
+		g, l := strings.Index(body, c.guard), strings.Index(body, "location.href = url;")
+		if g < 0 || l < 0 || g > l {
+			t.Errorf("%s: %q must come before the navigation (at %d and %d)", c.fn, c.guard, g, l)
+		}
+	}
+	if n := strings.Count(src, "location.href = "); n != 2 {
+		t.Errorf("%d places navigate, want 2: each needs a demo guard above", n)
 	}
 	if !strings.Contains(src, "'DEMO · '") || !strings.Contains(src, "demo-banner") {
 		t.Error("the demo page has no banner or tab title")

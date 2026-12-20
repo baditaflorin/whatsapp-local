@@ -310,7 +310,7 @@ func openChat(ctx context.Context, w io.Writer, s *store.Store, q string, o opts
 		return nil
 	}
 	// A chat with someone who never wrote to you counts against the pace.
-	if err := paceGuard(ctx, w, s, drafts.DefaultPath(), t.Phone, time.Now(), o.force); err != nil {
+	if _, err := paceGuard(ctx, w, s, drafts.DefaultPath(), t.Phone, time.Now(), o.force); err != nil {
 		return err
 	}
 	msg, err := deliverOpen(ctx, t, text)
@@ -481,7 +481,7 @@ func draftOpen(ctx context.Context, w io.Writer, s *store.Store, statePath strin
 	if err := openCapCheck(st, d, now, o.force); err != nil {
 		return err
 	}
-	if err := paceGuard(ctx, w, s, statePath, t.Phone, now, o.force); err != nil {
+	if _, err := paceGuard(ctx, w, s, statePath, t.Phone, now, o.force); err != nil {
 		return err
 	}
 	msg, err := deliverDraft(ctx, t, d.Text)
@@ -542,11 +542,11 @@ func draftOpened(ctx context.Context, w io.Writer, s *store.Store, statePath str
 			// The page opens the chat once this succeeds, so the limits of
 			// wa draft open apply here too, and a refusal means nothing opens.
 			if err := openCapCheck(st, d, now, o.force); err != nil {
-				return pageHeld(err, id)
+				return pageHeld(err, fmt.Sprintf("wa draft open %d --force", id))
 			}
 			if counts {
 				if forced, err = paceAdmit(st, who, now, o.force); err != nil {
-					return pageHeld(err, id)
+					return pageHeld(err, fmt.Sprintf("wa draft open %d --force", id))
 				}
 			}
 			d.Status, d.Opened, d.Updated = drafts.StatusOpened, &now, now
@@ -571,9 +571,9 @@ func draftOpened(ctx context.Context, w io.Writer, s *store.Store, statePath str
 }
 
 // pageHeld is a limit as the page shows it: the page has no --force, so the
-// message says where that is.
-func pageHeld(err error, id int) error {
-	return fmt.Errorf("%w. (The page has no --force: wa draft open %d --force in a terminal goes past it.)", err, id)
+// message says which command in a terminal goes past it.
+func pageHeld(err error, terminal string) error {
+	return fmt.Errorf("%w. (The page has no --force: %s in a terminal goes past it.)", err, terminal)
 }
 
 // draftSync looks for each waiting draft in the snapshot: the same text from

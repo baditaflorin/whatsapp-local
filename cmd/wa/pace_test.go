@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -319,5 +320,137 @@ func TestPaceIsDocumented(t *testing.T) {
 	}
 	if _, ok := mcpFind("pace"); ok {
 		t.Error("wa pace must not be an MCP tool")
+	}
+	// The page's Open chat counts too, and the docs say so in the same words.
+	for _, want := range []string{"the page's Open in WhatsApp and Open chat) also counts against", "seven fixed actions", "**chat opened** (`wa pace opened PHONE`", "there is no eighth action"} {
+		if !strings.Contains(flat, strings.Join(strings.Fields(want), " ")) {
+			t.Errorf("the README lost %q", want)
+		}
+	}
+	if strings.Contains(flat, "does not count the page's plain Open chat link") {
+		t.Error("the README still says the page's Open chat link is not counted")
+	}
+	agents, err := os.ReadFile("../../AGENTS.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := strings.Join(strings.Fields(string(agents)), " "); !strings.Contains(a, "seven fixed actions") || !strings.Contains(a, "chat opened") {
+		t.Error("AGENTS.md rule 10 does not list the seven actions")
+	}
+	if !strings.Contains(helpText(), "wa pace opened PERSON|PHONE") {
+		t.Error("wa help does not list wa pace opened")
+	}
+}
+
+// wa pace opened PERSON is what the admin page asks before its Open chat link
+// opens a chat: it counts like wa open, or refuses, and opens nothing itself.
+func TestPaceOpenedCountsLikeWaOpen(t *testing.T) {
+	s, state, opened := paceEnv(t)
+	withPace(t, drafts.PaceLimits{Hour: 2, Day: 3})
+	ask := func(o opts, who string) (string, error) {
+		var b bytes.Buffer
+		err := commands["pace"].run(context.Background(), &b, s, "", []string{"opened", who}, o, time.Time{}, time.Time{})
+		return b.String(), err
+	}
+	if out, err := ask(opts{}, "+40712222222"); err != nil || !strings.Contains(out, "pace: 1 new chats in the last hour (limit 2), 1 in the last 24 hours (limit 3)") {
+		t.Fatalf("a new chat = %q, %v", out, err)
+	}
+	// Ana wrote to you: a reply is free, and it says so.
+	if out, err := ask(opts{}, "+40711111111"); err != nil || !strings.Contains(out, "not counted: this person wrote to you") {
+		t.Fatalf("a reply = %q, %v", out, err)
+	}
+	// A name finds the same person as the number: Filip never answered.
+	if out, err := ask(opts{}, "Filip"); err != nil || !strings.Contains(out, "pace: 2 new chats") {
+		t.Fatalf("by name = %q, %v", out, err)
+	}
+	if n := len(ledger(t, state)); n != 2 {
+		t.Fatalf("the ledger holds %d, want 2", n)
+	}
+	// The third new person is refused, and the error names the terminal command.
+	if _, err := ask(opts{}, "+40713333333"); err == nil || !strings.Contains(err.Error(), "at most 2 an hour") ||
+		!strings.Contains(err.Error(), "The page has no --force: wa open +40713333333 --force in a terminal") {
+		t.Fatalf("3rd new chat: %v", err)
+	}
+	if n := len(ledger(t, state)); n != 2 {
+		t.Fatalf("a refused chat was recorded: %d", n)
+	}
+	// Someone already counted is not another new person.
+	if _, err := ask(opts{}, "+40712222222"); err != nil || len(ledger(t, state)) != 2 {
+		t.Fatalf("Bogdan again: %v, ledger %d", err, len(ledger(t, state)))
+	}
+	// A group has no number: nothing opens from a link and nothing is counted.
+	if out, err := ask(opts{}, "Walk 2027"); err != nil || !strings.Contains(out, "no number") || len(ledger(t, state)) != 2 {
+		t.Fatalf("a group = %q, %v, ledger %d", out, err, len(ledger(t, state)))
+	}
+	// --force is the terminal's way past a limit; the page has no such field.
+	if out, err := ask(opts{force: true}, "+40713333333"); err != nil || !strings.Contains(out, "--force went past the limit") || len(ledger(t, state)) != 3 {
+		t.Fatalf("--force = %q, %v, ledger %d", out, err, len(ledger(t, state)))
+	}
+	if len(*opened) != 0 {
+		t.Fatalf("wa pace opened opened %v: it only records", *opened)
+	}
+	for _, args := range [][]string{{"opened"}, {"opened", "+40712222222", "+40715555555"}} {
+		var b bytes.Buffer
+		if err := commands["pace"].run(context.Background(), &b, s, "", args, opts{}, time.Time{}, time.Time{}); !errors.Is(err, errUsage) {
+			t.Errorf("wa pace %q = %v, want a usage error", args, err)
+		}
+	}
+}
+
+// With no snapshot to look in, nobody can be known to have written to you, so
+// a number counts; a name cannot be found and is an error.
+func TestPaceOpenedWithoutASnapshotCounts(t *testing.T) {
+	_, state, _ := paceEnv(t)
+	withPace(t, drafts.PaceLimits{Hour: 5})
+	dir := t.TempDir() // no snapshot in it
+	ask := func(who string) error {
+		var b bytes.Buffer
+		return commands["pace"].run(context.Background(), &b, nil, dir, []string{"opened", who}, opts{}, time.Time{}, time.Time{})
+	}
+	if err := ask("+40711111111"); err != nil || len(ledger(t, state)) != 1 {
+		t.Fatalf("a number with no snapshot: %v, ledger %d", err, len(ledger(t, state)))
+	}
+	if err := ask("Ana"); err == nil || len(ledger(t, state)) != 1 {
+		t.Fatalf("a name with no snapshot: %v, ledger %d", err, len(ledger(t, state)))
+	}
+}
+
+// The page's own request, through the server: the same count, the same
+// refusal, and no field for --force.
+func TestPageChatOpenedEndToEnd(t *testing.T) {
+	outreachStore(t) // sets WA_SNAPSHOT_DIR for the page's runner
+	state := filepath.Join(t.TempDir(), "state.json")
+	t.Setenv("WA_STATE_FILE", state)
+	withPace(t, drafts.PaceLimits{Hour: 1})
+	srv := newAdminServer(adminTestToken, 8765)
+	post := func(body string) (int, string) {
+		rec := adminPost(t, srv, "/api/act/chat_opened", body)
+		m := actBody(t, rec)
+		out, _ := m["output"].(string)
+		if e, ok := m["error"].(string); ok {
+			out = e
+		}
+		return rec.Code, out
+	}
+	if code, out := post(`{"chat":"+40712222222"}`); code != 200 || !strings.Contains(out, "pace: 1 new chats in the last hour (limit 1)") {
+		t.Fatalf("a new chat: %d %q", code, out)
+	}
+	if code, out := post(`{"chat":"+40711111111"}`); code != 200 || !strings.Contains(out, "not counted") {
+		t.Fatalf("a reply: %d %q", code, out)
+	}
+	code, out := post(`{"chat":"+40715555555"}`)
+	if code != 422 || !strings.Contains(out, "at most 1 an hour") || !strings.Contains(out, "wa open +40715555555 --force in a terminal") {
+		t.Fatalf("the limit: %d %q", code, out)
+	}
+	if n := len(ledger(t, state)); n != 1 {
+		t.Fatalf("the ledger holds %d, want 1", n)
+	}
+	for _, body := range []string{`{"chat":"+40715555555","force":true}`, `{"chat":"+40715555555","text":"Salut"}`, `{"id":1}`, `{}`} {
+		if code, _ := post(body); code != 400 {
+			t.Errorf("%s: %d, want 400", body, code)
+		}
+	}
+	if n := len(ledger(t, state)); n != 1 {
+		t.Fatalf("a refused body changed the ledger: %d", n)
 	}
 }

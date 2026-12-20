@@ -11,6 +11,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -26,7 +27,9 @@ func init() {
 		usage: fmt.Sprintf("  wa pace [--json]                how many chats with people who never wrote to you\n"+
 			"                                  wa opened in the last hour and 24 hours, against\n"+
 			"                                  its limits (%d an hour, %d a day, %d s apart);\n"+
-			"                                  --force on wa open and wa draft open goes past them\n",
+			"                                  --force on wa open and wa draft open goes past them\n"+
+			"  wa pace opened PERSON|PHONE     the admin page's record that its Open chat link is\n"+
+			"                                  about to open a chat: counts it or refuses\n",
 			l.Hour, l.Day, int(l.Gap.Seconds())),
 		noStore: true,
 		run:     runPace,
@@ -41,22 +44,13 @@ func paceNew(ctx context.Context, s *store.Store, phone string) bool {
 	if s == nil {
 		return true
 	}
-	jid := s.Canon(ctx, onlyDigits(phone)+"@s.whatsapp.net")
+	jid := s.Canon(ctx, digitsOf(phone)+"@s.whatsapp.net")
 	ds, err := s.Directs(ctx)
 	if err != nil {
 		return true
 	}
 	d, ok := ds[jid]
 	return !ok || d.Theirs == nil
-}
-
-func onlyDigits(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= '0' && r <= '9' {
-			return r
-		}
-		return -1
-	}, s)
 }
 
 // paceAdmit checks who against the ledger in st and records them. It returns
@@ -87,11 +81,12 @@ func paceReport(w io.Writer, st *drafts.State, now time.Time, forced *drafts.Pac
 // paceGuard runs just before wa opens a chat with phone for wa open or wa
 // draft open. It does nothing for a chat with no number (nothing opens from a
 // link) or with someone who wrote to you before; otherwise it refuses past
-// the limits unless force is set, and records the opening.
-func paceGuard(ctx context.Context, w io.Writer, s *store.Store, statePath, phone string, now time.Time, force bool) error {
+// the limits unless force is set, and records the opening. It says whether
+// the chat was counted.
+func paceGuard(ctx context.Context, w io.Writer, s *store.Store, statePath, phone string, now time.Time, force bool) (bool, error) {
 	who := drafts.PaceKey(phone)
 	if who == "" || !paceNew(ctx, s, phone) {
-		return nil
+		return false, nil
 	}
 	var forced *drafts.PaceRefusal
 	st, err := drafts.Update(statePath, func(st *drafts.State) error {
@@ -100,15 +95,70 @@ func paceGuard(ctx context.Context, w io.Writer, s *store.Store, statePath, phon
 		return err
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
 	paceReport(w, st, now, forced)
+	return true, nil
+}
+
+// paceOpened is `wa pace opened CHAT`: the admin page's record that its Open
+// chat link is about to open a chat. It counts a chat with someone who never
+// wrote to you against the pace, or refuses; the page opens the chat only when
+// it succeeds. It changes only the state file, never opens WhatsApp, and is
+// not an MCP tool (mcpForbidden). The page sends a number. wa pace itself
+// needs no snapshot, so this opens it here, and a snapshot that will not open
+// counts the chat: the guard guesses towards counting.
+func paceOpened(ctx context.Context, w io.Writer, s *store.Store, dir string, args []string, o opts) error {
+	if len(args) != 1 {
+		return fmt.Errorf("%w: wa pace opened PERSON|PHONE", errUsage)
+	}
+	if s == nil {
+		if opened, err := store.Open(ctx, dir); err == nil {
+			s = opened
+			defer s.Close()
+		}
+	}
+	var phone string
+	switch {
+	case phoneRE.MatchString(args[0]):
+		d, err := intlDigits(args[0])
+		if err != nil {
+			return err
+		}
+		phone = "+" + d
+	case s == nil:
+		return fmt.Errorf("%w: with no snapshot to look in, wa pace opened takes a number such as +40...", errUsage)
+	default:
+		t, err := resolveTarget(ctx, s, args[0])
+		if err != nil {
+			return err
+		}
+		phone = t.Phone
+	}
+	if phone == "" {
+		fmt.Fprintln(w, "no number: nothing opens from a link, so nothing is counted")
+		return nil
+	}
+	counted, err := paceGuard(ctx, w, s, drafts.DefaultPath(), phone, time.Now(), o.force)
+	var held *drafts.PaceRefusal
+	if errors.As(err, &held) {
+		return pageHeld(err, "wa open "+phone+" --force")
+	}
+	if err != nil {
+		return err
+	}
+	if !counted {
+		fmt.Fprintln(w, "not counted: this person wrote to you")
+	}
 	return nil
 }
 
-func runPace(ctx context.Context, w io.Writer, _ *store.Store, _ string, pos []string, o opts, _, _ time.Time) error {
+func runPace(ctx context.Context, w io.Writer, s *store.Store, dir string, pos []string, o opts, _, _ time.Time) error {
+	if len(pos) > 0 && pos[0] == "opened" {
+		return paceOpened(ctx, w, s, dir, pos[1:], o)
+	}
 	if len(pos) != 0 {
-		return fmt.Errorf("%w: wa pace [--json]", errUsage)
+		return fmt.Errorf("%w: wa pace [--json] | wa pace opened PERSON|PHONE", errUsage)
 	}
 	st, err := drafts.Load(drafts.DefaultPath())
 	if err != nil {

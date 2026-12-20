@@ -36,7 +36,7 @@ someone's Mac. The data here is other people's private conversations.
    judgment. An agent files a suggestion (`wa suggest add`, `suggest_add`)
    only when the user asked for suggested replies for that chat, and never
    accepts it or turns it into a draft: that is the person's. `wa mcp` never
-   exposes `open`, `draft open`, `draft opened`, `refresh`, `sql` or
+   exposes `open`, `draft open`, `draft opened`, `pace opened`, `refresh`, `sql` or
    `schema`; registering it (`claude mcp add`) is the user's own step.
 6. **Do not rebuild wa-snapshot casually.** Its Full Disk Access grant is
    tied to the binary. Bump `version` in `cmd/wa-snapshot/main.go` only when
@@ -60,8 +60,10 @@ someone's Mac. The data here is other people's private conversations.
    say how old the snapshot is when it matters.
 10. **`wa admin` shows chats on a local page.** It listens on 127.0.0.1 behind
    a key. The page reads, and may write only wa's own state file, through
-   six fixed actions (`adminActs`: done, draft edit, draft drop, draft
-   opened, suggest accept, suggest drop); it must never open, send, refresh, schedule or run SQL. Never add
+   seven fixed actions (`adminActs`: done, draft edit, draft drop, draft
+   opened, chat opened, suggest accept, suggest drop); it must never send, refresh, schedule or run
+   SQL, and it opens a chat only by the browser following a link after `draft
+   opened` or `chat opened` (`wa pace opened`) has counted it and said yes. Never add
    an action without the user's say-so and a change to the test that pins the
    list (`TestAdminActsArePinned`). Never change its address, put it behind
    a tunnel or proxy, or publish it as an artifact or hosted page; do not

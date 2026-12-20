@@ -510,7 +510,7 @@ func TestMCPNeverExposed(t *testing.T) {
 		cmd  string
 		argv []string
 	}{{"open", []string{"Alex", "--json"}}, {"draft", []string{"open", "1", "--json"}}, {"draft", []string{"open", "--next"}},
-		{"draft", []string{"opened", "1", "--json"}},
+		{"draft", []string{"opened", "1", "--json"}}, {"pace", []string{"opened", "+40700000001", "--json"}},
 		{"refresh", nil}, {"sql", []string{"SELECT 1"}}, {"schema", nil}, {"mcp", nil},
 		{"schedule", []string{"on"}}, {"admin", []string{"install"}}, {"notify", nil},
 		{"contacts", nil}, {"contacts", []string{"--csv", "--json"}},
@@ -519,7 +519,7 @@ func TestMCPNeverExposed(t *testing.T) {
 			t.Errorf("wa %s %q is not refused", c.cmd, c.argv)
 		}
 	}
-	for _, c := range [][]string{{"draft", "ls"}, {"draft", "add", "--", "open"}, {"status"},
+	for _, c := range [][]string{{"draft", "ls"}, {"draft", "add", "--", "open"}, {"status"}, {"pace"}, {"pace", "--json"},
 		{"suggest", "ls", "--json"}, {"suggest", "add", "Alex", "--text", "accept", "--json"}, {"suggest", "show", "1"}, {"suggest"}} {
 		if mcpForbidden(c[0], c[1:]) {
 			t.Errorf("wa %q is refused", c)
@@ -546,6 +546,13 @@ func TestMCPNeverExposed(t *testing.T) {
 	}
 	if got := mcpSession(t, mcpCallLine(1, "draft_opened", `{"id":1}`)); len(got) != 1 || mcpErrCode(got[0]) != -32602 {
 		t.Errorf("draft_opened is a tool: %v", got)
+	}
+	// pace opened is the admin page's record of a click on Open chat: not a tool either.
+	if res := mcpExec(context.Background(), "pace", []string{"opened", "+40700000001", "--json"}); res["isError"] != true {
+		t.Errorf("wa pace opened ran: %v", res)
+	}
+	if got := mcpSession(t, mcpCallLine(1, "chat_opened", `{"chat":"+40700000001"}`)); len(got) != 1 || mcpErrCode(got[0]) != -32602 {
+		t.Errorf("chat_opened is a tool: %v", got)
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("ran %q", f.calls)

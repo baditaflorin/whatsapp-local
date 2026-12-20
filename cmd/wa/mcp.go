@@ -5,8 +5,8 @@ package main
 // this process with --json and returns what it printed. The read tools read
 // the snapshot and the state file; the draft, done, template and campaign
 // tools change only wa's local state file. Nothing here sends a message or
-// opens WhatsApp: open, draft open, draft opened, refresh, sql and schema are
-// not tools, and mcpForbidden refuses them even if one slipped into the list.
+// opens WhatsApp: open, draft open, draft opened, pace opened, refresh, sql and
+// schema are not tools, and mcpForbidden refuses them even if one slipped into the list.
 
 import (
 	"bufio"
@@ -237,14 +237,17 @@ var mcpTools = []mcpTool{
 // snapshot schedule, the always-on page and the desktop notices (schedule,
 // admin, notify). contacts prints names and numbers for the person's own
 // sheet. suggest accept and suggest drop are the person's decisions. draft
-// opened is the admin page's own record that you clicked a draft's link: a
-// person's click, never an agent's claim.
+// opened and pace opened are the admin page's own record that you clicked a
+// link: a person's click, never an agent's claim.
 func mcpForbidden(cmd string, argv []string) bool {
 	switch cmd {
 	case "open", "refresh", "sql", "schema", "mcp", "schedule", "admin", "notify", "contacts":
 		return true
 	case "draft":
 		return len(argv) > 0 && (argv[0] == "open" || argv[0] == "opened")
+	case "pace":
+		// pace opened is the page's record that its Open chat link was clicked.
+		return len(argv) > 0 && argv[0] == "opened"
 	case "suggest":
 		// Accepting or dropping a suggestion is the person's decision.
 		return len(argv) > 0 && (argv[0] == "accept" || argv[0] == "drop")

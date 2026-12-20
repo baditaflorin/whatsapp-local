@@ -157,9 +157,9 @@ func runReply(ctx context.Context, w io.Writer, s *store.Store, dir, cmd string,
 		fmt.Fprintf(w, "dropped %d draft(s)\n", len(ids))
 		return nil
 	case "open":
-		return draftOpen(ctx, w, statePath, args, now, o)
+		return draftOpen(ctx, w, s, statePath, args, now, o)
 	case "opened":
-		return draftOpened(w, statePath, args, now)
+		return draftOpened(ctx, w, s, statePath, args, now, o)
 	case "sync":
 		return draftSync(ctx, w, s, dir, statePath, now, o)
 	}
@@ -309,13 +309,21 @@ func openChat(ctx context.Context, w io.Writer, s *store.Store, q string, o opts
 		fmt.Fprintln(w, link)
 		return nil
 	}
-	msg, err := deliver(ctx, t, text)
+	// A chat with someone who never wrote to you counts against the pace.
+	if _, err := paceGuard(ctx, w, s, drafts.DefaultPath(), t.Phone, time.Now(), o.force); err != nil {
+		return err
+	}
+	msg, err := deliverOpen(ctx, t, text)
 	if err != nil {
 		return err
 	}
 	fmt.Fprintln(w, msg)
 	return nil
 }
+
+// deliverOpen is deliver for wa open; tests replace it, so that no test opens
+// WhatsApp.
+var deliverOpen = deliver
 
 // lastFrom is the newest message the other side wrote in the chats with a
 // JID, as one line, for a draft's "answers".
@@ -420,7 +428,7 @@ func draftAdd(ctx context.Context, w io.Writer, s *store.Store, statePath string
 	return nil
 }
 
-func draftOpen(ctx context.Context, w io.Writer, statePath string, args []string, now time.Time, o opts) error {
+func draftOpen(ctx context.Context, w io.Writer, s *store.Store, statePath string, args []string, now time.Time, o opts) error {
 	st, err := drafts.Load(statePath)
 	if err != nil {
 		return err
@@ -473,6 +481,9 @@ func draftOpen(ctx context.Context, w io.Writer, statePath string, args []string
 	if err := openCapCheck(st, d, now, o.force); err != nil {
 		return err
 	}
+	if _, err := paceGuard(ctx, w, s, statePath, t.Phone, now, o.force); err != nil {
+		return err
+	}
 	msg, err := deliverDraft(ctx, t, d.Text)
 	if err != nil {
 		return err
@@ -498,16 +509,29 @@ func draftOpen(ctx context.Context, w io.Writer, statePath string, args []string
 // WhatsApp, which the admin page does when you click its link, so that
 // `wa draft sync` can tell sent from not sent. It only changes the state file:
 // it never opens WhatsApp, the clipboard or anything else, and it is not an
-// MCP tool (mcpForbidden). A draft that waits becomes opened, now; one that
-// is opened already stays as it is; sent, replied, dropped and unknown ones
-// are a usage error, so a stale page cannot bring a handled draft back.
-func draftOpened(w io.Writer, statePath string, args []string, now time.Time) error {
+// MCP tool (mcpForbidden). A draft that waits becomes opened, now, unless a
+// limit of wa draft open holds (the campaign cap, the pace): the page opens the
+// chat only when this succeeds, and it cannot pass --force. One that is opened
+// already stays as it is; sent, replied, dropped and unknown ones are a usage
+// error, so a stale page cannot bring a handled draft back.
+func draftOpened(ctx context.Context, w io.Writer, s *store.Store, statePath string, args []string, now time.Time, o opts) error {
 	id, err := draftID(args)
 	if err != nil {
 		return err
 	}
+	// Whether this chat starts a conversation is asked of the snapshot before
+	// the state file is locked. A draft that is not found is reported below.
+	phone := ""
+	if st, err := drafts.Load(statePath); err == nil {
+		if d, err := st.Find(id); err == nil {
+			phone = d.Phone
+		}
+	}
+	who := drafts.PaceKey(phone)
+	counts := who != "" && paceNew(ctx, s, phone)
 	was := drafts.StatusDraft
-	if _, err := drafts.Update(statePath, func(st *drafts.State) error {
+	var forced *drafts.PaceRefusal
+	st, err := drafts.Update(statePath, func(st *drafts.State) error {
 		d, err := st.Find(id)
 		if err != nil {
 			return fmt.Errorf("%w: no draft #%d (wa draft ls --all)", errUsage, id)
@@ -515,13 +539,24 @@ func draftOpened(w io.Writer, statePath string, args []string, now time.Time) er
 		was = d.Status
 		switch d.Status {
 		case drafts.StatusDraft:
+			// The page opens the chat once this succeeds, so the limits of
+			// wa draft open apply here too, and a refusal means nothing opens.
+			if err := openCapCheck(st, d, now, o.force); err != nil {
+				return pageHeld(err, fmt.Sprintf("wa draft open %d --force", id))
+			}
+			if counts {
+				if forced, err = paceAdmit(st, who, now, o.force); err != nil {
+					return pageHeld(err, fmt.Sprintf("wa draft open %d --force", id))
+				}
+			}
 			d.Status, d.Opened, d.Updated = drafts.StatusOpened, &now, now
 		case drafts.StatusOpened:
 		default:
 			return fmt.Errorf("%w: draft #%d is %s: only a draft that waits can be marked opened", errUsage, id, d.Status)
 		}
 		return nil
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	if was == drafts.StatusOpened {
@@ -529,7 +564,16 @@ func draftOpened(w io.Writer, statePath string, args []string, now time.Time) er
 		return nil
 	}
 	fmt.Fprintf(w, "draft #%d marked opened (nothing was opened or sent: this only records it)\n", id)
+	if counts {
+		paceReport(w, st, now, forced)
+	}
 	return nil
+}
+
+// pageHeld is a limit as the page shows it: the page has no --force, so the
+// message says which command in a terminal goes past it.
+func pageHeld(err error, terminal string) error {
+	return fmt.Errorf("%w. (The page has no --force: %s in a terminal goes past it.)", err, terminal)
 }
 
 // draftSync looks for each waiting draft in the snapshot: the same text from

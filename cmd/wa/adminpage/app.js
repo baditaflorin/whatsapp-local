@@ -1,8 +1,8 @@
 'use strict';
 // The page of `wa admin`. Every number comes from a wa command the server runs
-// for GET /api/NAME. The page changes only wa's own state file, through six
-// actions (POST /api/act/NAME: done, draft_edit, draft_drop, draft_opened, suggest_accept,
-// suggest_drop); it
+// for GET /api/NAME. The page changes only wa's own state file, through seven
+// actions (POST /api/act/NAME: done, draft_edit, draft_drop, draft_opened, chat_opened,
+// suggest_accept, suggest_drop); it
 // never sends, and "Open in WhatsApp" only types a saved draft into a chat for
 // you to read and send. Everything from a chat goes in as text (createTextNode,
 // textContent), never as HTML: other people wrote it.
@@ -18,6 +18,7 @@ const privateView = !!privateMeta;
 const privateForced = privateView && privateMeta.content === 'forced';
 if (privateView && /^#\/chats\//.test(location.hash) && !/^#\/chats\/id[0-9a-f]{12}$/.test(location.hash)) history.replaceState(null, '', '#/today'); // a real address left in the bar
 const DEMO_OPENED = 'Demo: this would open the chat in WhatsApp, with the draft typed in for you to read and send. Nothing was opened.';
+const DEMO_OPENED_CHAT = 'Demo: this would open the chat in WhatsApp. Nothing was opened.';
 
 const TABS = [
   ['#/today', 'Today'], ['#/overview', 'Overview'], ['#/waiting', 'Waiting'], ['#/requests', 'Join requests'],
@@ -190,10 +191,14 @@ function waUrl(phone, draft) {
   }
   return url;
 }
-// A link that opens the chat and types nothing.
+// A link that opens the chat and types nothing. The click goes through openChat,
+// never to the anchor by itself, so that wa can count the chat first.
 function chatLink(phone) {
   const url = waUrl(phone, null);
-  return url ? h('a', { href: url, title: 'opens the chat in WhatsApp; nothing is typed or sent' }, 'Open chat') : null;
+  if (!url) return null;
+  const a = h('a', { href: url, title: 'opens the chat in WhatsApp; nothing is typed or sent' }, 'Open chat');
+  a.addEventListener('click', (e) => { e.preventDefault(); openChat(url, phone); });
+  return a;
 }
 const openThread = (jid) => { location.hash = '#/chats/' + encodeURIComponent(jid); };
 
@@ -545,6 +550,15 @@ async function openDraft(url, draft) {
   if (demo) { flash('ok', DEMO_OPENED); return; }
   location.href = url;
 }
+// "Open chat", and the o key for a chat with no draft: the click first asks wa to
+// count the chat (one with someone who never wrote to you counts against the pace,
+// a reply does not), then lets the chat open. If wa refuses, the error shows and
+// nothing opens. Nothing is typed, and you press Send in WhatsApp.
+async function openChat(url, phone) {
+  try { await act('chat_opened', { chat: '+' + String(phone || '').replace(/\D/g, '') }); } catch (e) { flash('bad', 'Not opened: ' + e.message); return; }
+  if (demo) { flash('ok', DEMO_OPENED_CHAT); return; }
+  location.href = url;
+}
 function draftLink(draft, phone) {
   const url = waUrl(phone, draft);
   if (!url) return null;
@@ -665,8 +679,7 @@ function todayView(t) {
       const withDraft = r.draft ? waUrl(r.phone, r.draft) : null;
       if (withDraft) { openDraft(withDraft, r.draft); return; }
       const chat = waUrl(r.phone, null);
-      if (chat && demo) flash('ok', DEMO_OPENED);
-      else if (chat) location.href = chat;
+      if (chat) openChat(chat, r.phone);
     }
   });
   paint();

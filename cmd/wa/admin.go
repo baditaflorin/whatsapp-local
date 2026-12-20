@@ -1,7 +1,7 @@
 package main
 
 // wa admin: a page on this Mac that shows your WhatsApp at a glance. It reads,
-// and it may change wa's own state file in six ways, nothing else. The server
+// and it may change wa's own state file in seven ways, nothing else. The server
 // listens on 127.0.0.1, wants a key that lives in the state directory (the
 // link wa admin prints carries it), refuses a Host that is not its own address
 // and requests that come from another site, and answers GET requests for a

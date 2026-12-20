@@ -83,6 +83,7 @@ func outreachStore(t *testing.T) *store.Store {
 	run("LID.sqlite",
 		`CREATE TABLE ZWAZACCOUNT (Z_PK INTEGER PRIMARY KEY, ZIDENTIFIER TEXT, ZPHONENUMBER TEXT, ZDISPLAYNAME TEXT, ZUSERNAME TEXT)`,
 	)
+	t.Setenv("WA_SNAPSHOT_DIR", dir) // for the tests that go through run
 	s, err := store.Open(context.Background(), dir)
 	if err != nil {
 		t.Fatal(err)

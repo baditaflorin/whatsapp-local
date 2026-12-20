@@ -54,9 +54,11 @@ const usage = `wa: read your WhatsApp Desktop chats (read-only, local)
                                   (default: you wrote 2 to 60 days ago)
   wa mentions [--chat CHAT] [--since D] [--limit N]
                                   messages that @mention you
-  wa open    PERSON|PHONE|GROUP [--text T] [--print]
+  wa open    PERSON|PHONE|GROUP [--text T] [--print] [--force]
                                   open the chat in WhatsApp with T typed in;
-                                  you read it and press Send, wa never sends
+                                  you read it and press Send, wa never sends;
+                                  a chat with someone who never wrote to you
+                                  counts against the pace (wa pace)
 
  Replying (drafts and marks stay on this Mac, in ~/Library/Application
  Support/whatsapp-local/state.json; nothing is ever sent for you):
@@ -175,7 +177,7 @@ func run(ctx context.Context, cmd string, args []string, w io.Writer) error {
 	fs.StringVar(&o.group, "group", "", "the members of this group")
 	fs.StringVar(&o.requests, "requests", "", "the people waiting to be let into this group (campaign)")
 	fs.BoolVar(&o.cold, "cold", false, "also people you never talked to or shared a group with (campaign)")
-	fs.BoolVar(&o.force, "force", false, "go past a safety limit (campaign, draft open)")
+	fs.BoolVar(&o.force, "force", false, "go past a safety limit (campaign, draft open, open)")
 	fs.DurationVar(&o.timeout, "timeout", 5*time.Minute, "how long refresh waits")
 	fs.IntVar(&o.port, "port", 0, "the port of the admin page (admin; 0: 8765)")
 	fs.DurationVar(&o.every, "every", 0, "how often the snapshot is taken, 30m or 2h (schedule on)")
@@ -567,7 +569,7 @@ func run(ctx context.Context, cmd string, args []string, w io.Writer) error {
 		return nil
 	case "open":
 		if len(pos) != 1 {
-			return fmt.Errorf("%w: wa open PERSON|PHONE|GROUP [--text T] [--print]", errUsage)
+			return fmt.Errorf("%w: wa open PERSON|PHONE|GROUP [--text T] [--print] [--force]", errUsage)
 		}
 		return openChat(ctx, w, s, pos[0], o)
 	case "thread", "inbox", "draft", "done", "template":

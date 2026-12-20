@@ -91,18 +91,18 @@ func actBody(t *testing.T, rec *httptest.ResponseRecorder) map[string]any {
 	return m
 }
 
-// The page may run these six actions and no other.
+// The page may run these seven actions and no other.
 func TestAdminActsArePinned(t *testing.T) {
 	var names []string
 	for n := range adminActs {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	if got := strings.Join(names, " "); got != "done draft_drop draft_edit draft_opened suggest_accept suggest_drop" {
+	if got := strings.Join(names, " "); got != "chat_opened done draft_drop draft_edit draft_opened suggest_accept suggest_drop" {
 		t.Fatalf("the page's actions are %q: adding one needs the user's say-so and this test", got)
 	}
 	for name, want := range map[string]string{"done": "done", "draft_edit": "draft edit", "draft_drop": "draft drop", "draft_opened": "draft opened",
-		"suggest_accept": "suggest accept", "suggest_drop": "suggest drop"} {
+		"chat_opened": "pace opened", "suggest_accept": "suggest accept", "suggest_drop": "suggest drop"} {
 		tl := adminActs[name].tool
 		got := strings.TrimSpace(tl.cmd + " " + strings.Join(tl.verb, " "))
 		if got != want {
@@ -112,13 +112,14 @@ func TestAdminActsArePinned(t *testing.T) {
 			t.Errorf("action %s: write %v, allowed %v", name, tl.write, adminActCommands[want])
 		}
 	}
-	if len(adminActCommands) != 6 {
+	if len(adminActCommands) != 7 {
 		t.Errorf("%d command lines are allowed: %v", len(adminActCommands), adminActCommands)
 	}
 }
 
 // The three actions that are MCP tools use the tool's own definition; the
-// others are not tools and their id is the id of draft edit.
+// others are not tools: their id is the id of draft edit, and chat_opened's
+// chat is the chat argument the tools share.
 func TestAdminActsShareTheMCPDefinitions(t *testing.T) {
 	for _, name := range []string{"done", "draft_edit", "draft_drop"} {
 		tl, ok := mcpFind(name)
@@ -126,7 +127,7 @@ func TestAdminActsShareTheMCPDefinitions(t *testing.T) {
 			t.Errorf("action %s does not use MCP tool %s", name, name)
 		}
 	}
-	for _, n := range []string{"draft_opened", "suggest_accept", "suggest_drop"} {
+	for _, n := range []string{"draft_opened", "chat_opened", "suggest_accept", "suggest_drop"} {
 		if _, ok := mcpFind(n); ok {
 			t.Errorf("%s is an MCP tool", n)
 		}
@@ -137,6 +138,9 @@ func TestAdminActsShareTheMCPDefinitions(t *testing.T) {
 		if got := adminActs[n].tool.args; !reflect.DeepEqual(got, []mcpArg{id}) {
 			t.Errorf("%s takes %+v, want draft_edit's id %+v", n, got, id)
 		}
+	}
+	if got := adminActs["chat_opened"].tool.args; !reflect.DeepEqual(got, []mcpArg{mcpChatPos}) {
+		t.Errorf("chat_opened takes %+v, want the shared chat argument", got)
 	}
 	if got := adminActs["draft_drop"].listed; !reflect.DeepEqual(got, map[string]string{"id": "ids"}) {
 		t.Errorf("draft_drop's id is %v", got)
@@ -166,6 +170,7 @@ func TestAdminActArgv(t *testing.T) {
 		{"draft_edit", adminActIn{ID: ptr(4), Text: ptr("Hi\nthere")}, "draft|edit|4|--text|Hi\nthere|--json"},
 		{"draft_drop", adminActIn{ID: ptr(7)}, "draft|drop|7|--json"},
 		{"draft_opened", adminActIn{ID: ptr(7)}, "draft|opened|7|--json"},
+		{"chat_opened", adminActIn{Chat: ptr("+40700000001")}, "pace|opened|+40700000001|--json"},
 		{"suggest_accept", adminActIn{ID: ptr(3)}, "suggest|accept|3|--json"},
 		{"suggest_drop", adminActIn{ID: ptr(3)}, "suggest|drop|3|--json"},
 		{"suggest_accept", adminActIn{}, "!suggest_accept needs id"},
@@ -195,6 +200,9 @@ func TestAdminActArgv(t *testing.T) {
 		{"draft_drop", adminActIn{ID: ptr(1), Chat: ptr("Alex")}, "!does not take that field (it takes: id)"},
 		{"draft_opened", adminActIn{}, "!draft_opened needs id"},
 		{"draft_opened", adminActIn{ID: ptr(1), Text: ptr("x")}, "!does not take that field (it takes: id)"},
+		{"chat_opened", adminActIn{}, "!chat_opened needs chat"},
+		{"chat_opened", adminActIn{Chat: ptr("+40700000001"), ID: ptr(1)}, "!does not take that field (it takes: chat)"},
+		{"chat_opened", adminActIn{Chat: ptr("+40700000001"), Undo: ptr(true)}, "!does not take that field (it takes: chat)"},
 		// Limits.
 		{"done", adminActIn{Chat: ptr(strings.Repeat("x", 201))}, "!chat is at most 200 characters on one line"},
 		{"done", adminActIn{Chat: ptr(strings.Repeat("é", 200))}, "done|" + strings.Repeat("é", 200) + "|--json"},
@@ -225,9 +233,9 @@ func TestAdminActArgv(t *testing.T) {
 	}
 }
 
-// Whatever a body says, an action's command is one of the six, and none of
-// them is a command the MCP server forbids except the one that is the page's
-// own (draft opened). A value that is the name of another command is a value.
+// Whatever a body says, an action's command is one of the seven, and none of
+// them is a command the MCP server forbids except the ones that are the page's
+// own (draft opened, pace opened). A value that is the name of another command is a value.
 func TestAdminActsNeverReachForbiddenCommands(t *testing.T) {
 	never := map[string]bool{"open": true, "refresh": true, "schedule": true, "admin": true, "notify": true, "sql": true,
 		"schema": true, "mcp": true, "status": true, "doctor": true, "version": true}
@@ -244,14 +252,14 @@ func TestAdminActsNeverReachForbiddenCommands(t *testing.T) {
 				if !adminActAllowed(argv) {
 					t.Errorf("%s %+v: argv %q is not allowed", name, in, argv)
 				}
-				if never[argv[0]] || argv[0] != "done" && argv[0] != "draft" && argv[0] != "suggest" {
+				if never[argv[0]] || argv[0] != "done" && argv[0] != "draft" && argv[0] != "suggest" && argv[0] != "pace" {
 					t.Errorf("%s %+v runs wa %s", name, in, argv[0])
 				}
-				if (argv[0] == "draft" || argv[0] == "suggest") && argv[1] != act.tool.verb[0] {
+				if (argv[0] == "draft" || argv[0] == "suggest" || argv[0] == "pace") && argv[1] != act.tool.verb[0] {
 					t.Errorf("%s %+v: verb %q, not %q", name, in, argv[1], act.tool.verb[0])
 				}
-				// The MCP server refuses wa draft opened and suggest accept/drop, nothing else of these.
-				if forbidden := mcpForbidden(argv[0], argv[1:]); forbidden != (name == "draft_opened" || name == "suggest_accept" || name == "suggest_drop") {
+				// The MCP server refuses wa draft opened, pace opened and suggest accept/drop, nothing else of these.
+				if forbidden := mcpForbidden(argv[0], argv[1:]); forbidden != (name == "draft_opened" || name == "chat_opened" || name == "suggest_accept" || name == "suggest_drop") {
 					t.Errorf("%s %+v: mcpForbidden(%q) = %v", name, in, argv, forbidden)
 				}
 			}
@@ -262,7 +270,8 @@ func TestAdminActsNeverReachForbiddenCommands(t *testing.T) {
 		want bool
 	}{
 		{[]string{"done", "Alex"}, true}, {[]string{"draft", "edit", "1"}, true}, {[]string{"draft", "drop", "1"}, true},
-		{[]string{"draft", "opened", "1"}, true},
+		{[]string{"draft", "opened", "1"}, true}, {[]string{"pace", "opened", "+40700000001"}, true},
+		{[]string{"pace"}, false}, {[]string{"pace", "--json"}, false}, {[]string{"pace", "opened-not"}, false},
 		{[]string{"suggest", "accept", "1"}, true}, {[]string{"suggest", "drop", "1"}, true},
 		{[]string{"suggest", "add", "Alex"}, false}, {[]string{"suggest", "ls"}, false}, {[]string{"suggest", "show", "1"}, false}, {[]string{"suggest"}, false},
 		{[]string{"draft", "open", "1"}, false}, {[]string{"draft", "sync"}, false}, {[]string{"draft", "add", "Alex"}, false},
@@ -446,6 +455,8 @@ func TestAdminActRequests(t *testing.T) {
 		{"edit", "/api/act/draft_edit", `{"id":4,"text":"Hi"}`, 200, "draft|edit|4|--text|Hi|--json"},
 		{"drop", "/api/act/draft_drop", `{"id":4}`, 200, "draft|drop|4|--json"},
 		{"opened", "/api/act/draft_opened", `{"id":4}`, 200, "draft|opened|4|--json"},
+		{"chat opened", "/api/act/chat_opened", `{"chat":"+40712222222"}`, 200, "pace|opened|+40712222222|--json"},
+		{"chat opened with an id", "/api/act/chat_opened", `{"id":4}`, 400, ""},
 		{"null fields are not there", "/api/act/done", `{"chat":"Alex","snooze":null,"undo":null}`, 200, "done|Alex|--json"},
 		{"white space around the object", "/api/act/done", "  \n{\"chat\":\"Alex\"}\n\n ", 200, "done|Alex|--json"},
 		{"an unknown action", "/api/act/" + sentinel, `{"chat":"Alex"}`, 404, ""},
@@ -845,7 +856,7 @@ func TestAdminActsBothLand(t *testing.T) {
 }
 
 // What the page says it does, and what it can ask for, agree with the server.
-func TestAdminPageUsesTheSixActs(t *testing.T) {
+func TestAdminPageUsesTheSevenActs(t *testing.T) {
 	js, err := adminPage.ReadFile("adminpage/app.js")
 	if err != nil {
 		t.Fatal(err)
@@ -856,19 +867,20 @@ func TestAdminPageUsesTheSixActs(t *testing.T) {
 		"draft_edit":     {"id": true, "text": true},
 		"draft_drop":     {"id": true},
 		"draft_opened":   {"id": true},
+		"chat_opened":    {"chat": true},
 		"suggest_accept": {"id": true},
 		"suggest_drop":   {"id": true},
 	}
 	used := map[string]bool{}
 	calls := regexp.MustCompile(`\b(?:act|change)\('(\w+)', \{([^}]*)\}`).FindAllStringSubmatch(src, -1)
-	if len(calls) < 6 {
+	if len(calls) < 7 {
 		t.Fatalf("only %d action calls found", len(calls))
 	}
 	for _, m := range calls {
 		name := m[1]
 		allowed, ok := fields[name]
 		if !ok {
-			t.Errorf("the page runs action %q, which is not one of the six", name)
+			t.Errorf("the page runs action %q, which is not one of the seven", name)
 			continue
 		}
 		used[name] = true
@@ -936,12 +948,31 @@ func TestAdminPageRecordsBeforeOpening(t *testing.T) {
 	if record < 0 || nav < 0 || record > nav {
 		t.Errorf("openDraft must record the opening before it navigates:\n%s", open)
 	}
+	// The catch itself shows the error and returns: a `return;` further down (the
+	// demo's) would not do.
+	const stops = "catch (e) { flash('bad', 'Not opened: ' + e.message); return; }"
 	catch := strings.Index(open, "catch (e)")
-	if catch < 0 || catch > nav || !strings.Contains(open[catch:nav], "return;") || !strings.Contains(open[catch:nav], "flash('bad'") {
+	if catch < 0 || catch > nav || !strings.Contains(open[catch:nav], "return;") || !strings.Contains(open[catch:nav], "flash('bad'") || !strings.Contains(open, stops) {
 		t.Errorf("openDraft must show the error and stop when the record fails:\n%s", open)
 	}
 	if n := strings.Count(src, "location.href = "); n != 2 {
-		t.Errorf("%d places navigate, want 2 (openDraft and the o key for a chat with no draft)", n)
+		t.Errorf("%d places navigate, want 2 (openDraft and openChat)", n)
+	}
+	// Open chat, and the o key for a chat with no draft, count the chat first.
+	oc := fn("async function openChat(")
+	rec, navc := strings.Index(oc, "await act('chat_opened', {"), strings.Index(oc, "location.href = url")
+	if rec < 0 || navc < 0 || rec > navc {
+		t.Errorf("openChat must count the chat before it navigates:\n%s", oc)
+	}
+	if c := strings.Index(oc, "catch (e)"); c < 0 || c > navc || !strings.Contains(oc, stops) {
+		t.Errorf("openChat must show the error and stop when the count is refused:\n%s", oc)
+	}
+	plain := fn("function chatLink(")
+	if p, o := strings.Index(plain, "e.preventDefault()"), strings.Index(plain, "openChat(url, phone)"); p < 0 || o < 0 || p > o {
+		t.Errorf("the Open chat anchor must not be followed by itself:\n%s", plain)
+	}
+	if !strings.Contains(src, "if (chat) openChat(chat, r.phone);") {
+		t.Error("the o key for a chat with no draft must go through openChat")
 	}
 	link := fn("function draftLink(")
 	if p, o := strings.Index(link, "e.preventDefault()"), strings.Index(link, "openDraft(url, draft)"); p < 0 || o < 0 || p > o {

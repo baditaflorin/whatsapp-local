@@ -495,7 +495,7 @@ always-on page already holds the port, `wa admin` says so and opens it (it asks
 the page for a keyed proof, so the key is never sent to something else that
 happens to listen there).
 
-It has eight tabs. **Today**: the ranked list from `wa today`, with the draft
+It has nine tabs. **Today**: the ranked list from `wa today`, with the draft
 and the links they sent, the last messages of the chat, `j`/`k` to move and `o`
 to open the chat (with the draft typed in, when one waits), and per chat Done
 and Snooze (1, 3 or 7 days); a notice after either has an Undo that takes the
@@ -506,15 +506,25 @@ messages per day (`wa daily`). **Waiting**: the inbox, who has not answered you
 and unread chats. **Join requests**: who asked to join a group, where you stand
 with each, the links they sent, the same Done, Snooze and draft buttons, and
 an "Open chat" link when no draft waits. **Drafts**: what waits, with the same
-buttons, and how each outreach round is going. **Chats**: every chat, and the last 80 messages of the one you
+buttons, and how each outreach round is going. **Promises**: what you said you would do and have not written about since. **Chats**: every chat, and the last 80 messages of the one you
 click. **Search**: words in messages, captions and link titles. Everything
 comes from the same commands you run in a terminal (`digest`, `inbox`,
 `requests`, `thread`, ...), so the page never disagrees with them, and it reads
 the newest snapshot on every load: run `wa refresh` for a fresher one.
 
-The header pill says how old the copy is, and is amber only when it is later
-than the schedule allows (three intervals, at least 90 minutes; 12 hours when
-nothing is scheduled).
+The header pill says how old the copy is. It is grey while the copy is fresh and
+amber only when it is later than the schedule allows (three intervals, at least
+90 minutes; 12 hours when nothing is scheduled). Long lists start with ten rows
+(seven on Today) and a "Show more" button, times read "3 days" with the exact
+time when you hover them, and Health begins with one sentence, with the checks
+that are fine folded away.
+
+Press `?` on any tab for the keys. `g` then a letter goes to a tab (`t` Today,
+`o` Overview, `w` Waiting, `r` Join requests, `d` Drafts, `p` Promises, `c`
+Chats, `s` Search, `h` Health) and `/` goes to search. On Today, `j` and `k`
+move, `o` opens the chat, `d` marks it done and `s` snoozes it for a day; the
+notice has an Undo. Every text on the page has at least 4.5:1 contrast, and
+buttons are 44 pixels tall on a touch screen.
 
 What it changes. The page may write one file, wa's own `state.json`, through
 seven fixed actions, each the same command you can run in a terminal:

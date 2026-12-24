@@ -125,11 +125,11 @@ func TestAdminPageSuggestionBox(t *testing.T) {
 			t.Errorf("suggestionBox uses %s: a suggestion is text until it is accepted", bad)
 		}
 	}
-	// It shows on the Today tab only for a row that has one, and its tag says so.
+	// It shows on the Today tab only for a row that has one, and the row's facts line says so.
 	if !regexp.MustCompile(`if \(r\.suggestion\) extra\.push\(suggestionBox\(r\.suggestion\)\);`).MatchString(src) {
 		t.Error("the Today tab does not show a row's suggestion")
 	}
-	if !strings.Contains(src, "r.suggestion ? h('div', null, tag('suggested reply')) : null") {
+	if !strings.Contains(src, "r.suggestion ? 'suggested reply' : null") {
 		t.Error("a queue row with a suggestion does not say so")
 	}
 	// Accepting says what happened in words, not as JSON.

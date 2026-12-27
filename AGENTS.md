@@ -76,7 +76,7 @@ someone's Mac. The data here is other people's private conversations.
    film it. Keep it hermetic: no real name, number or path in `internal/demo`
    (`TestEveryNumberIsInventedAndReserved` and `TestDemoShowsNothingReal`
    pin it), its own port and cookie, nothing that opens WhatsApp.
-   `wa admin --private` (and the page's Private view link) is the real page with
+   `wa admin --private` (and the page's Hide names button) is the real page with
    names, numbers and messages hidden on the server (`admin_private.go`). It
    must stay default-deny (a string is shown only if it is a timestamp, a fixed
    word of a fixed field, or a label it made) and read-only. A new route or a new

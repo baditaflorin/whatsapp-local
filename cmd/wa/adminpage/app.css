@@ -61,7 +61,7 @@ tr.click { cursor: pointer; }
 tr.click:hover td, tr.sel td { background: var(--bg); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
-.clip { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clip { max-width: 380px; overflow-wrap: anywhere; } /* a long link wraps */
 .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--bg); border: 1px solid var(--line); margin-right: 4px; white-space: nowrap; }
 .tag.answered { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
 .tag.new, .tag.asked { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
@@ -216,6 +216,7 @@ footer p { margin: 8px 0 0; max-width: 70ch; }
   table.stack, table.stack tbody, table.stack tr, table.stack td, table.stack th { display: block; width: 100%; }
   table.stack tr { border-bottom: 1px solid var(--line); padding: 6px 0; }
   table.stack td { border: 0; padding: 2px 0; display: flex; gap: 8px; text-align: left; }
+  table.stack td > * { min-width: 0; }
   table.stack td::before { content: attr(data-label); color: var(--muted); font-size: 12px; min-width: 5.5rem; flex: none; }
   table.stack td[data-label=""]::before { display: none; }
   table.stack td:empty { display: none; }
@@ -223,10 +224,35 @@ footer p { margin: 8px 0 0; max-width: 70ch; }
   .clip { max-width: 100%; }
   .flash { left: 8px; right: 8px; bottom: 8px; max-width: none; }
 }
+/* One prominent button on a view. The rest, and every button inside a table row, is quiet. */
+a.btn.quiet, td a.btn { background: var(--panel); color: var(--ink); border-color: var(--line); }
+a.btn.quiet:hover, td a.btn:hover { border-color: var(--accent); filter: none; }
+button.quiet { color: var(--muted); }
+.acts .acts { margin-bottom: 0; }
+/* The line that says the chats on screen are old. */
+.stale { background: var(--warn-bg); color: var(--warn); text-align: center; padding: 7px 16px; }
+.stale[hidden] { display: none; }
+.stale a, .stale code { color: inherit; }
+.stale code { background: transparent; padding: 0; font-weight: 600; }
+/* An explanation waits behind one line; a long link wraps and never pushes the page sideways. */
+details.howto { margin-bottom: var(--gap); color: var(--muted); }
+details.howto > summary { cursor: pointer; padding: 4px 0; }
+details.howto p { margin: 6px 0 0; max-width: 70ch; color: var(--ink); }
+.draftbox code { overflow-wrap: anywhere; }
+.totals { margin: -6px 0 var(--gap); }
+.todayhead .big a { color: inherit; }
+/* A narrow screen shows the list or the open chat, never one under the other. */
+.back { display: none; margin-bottom: 8px; }
+@media (max-width: 900px) {
+  .split.open > :first-child, .split:not(.open) > :last-child, .picker.open { display: none; }
+  .back { display: inline-block; }
+}
 /* A touch screen: every control is at least 44 px high. */
 @media (pointer: coarse) {
   button, a.btn, a.pill, nav a, select, input, summary { min-height: 44px; }
   button, a.btn, a.pill, nav a { display: inline-flex; align-items: center; justify-content: center; }
   .qrow, tr.click { min-height: 44px; }
+  .keysonly { display: none !important; } /* no keyboard: nothing about keys */
+  .back { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { main { transition: none; } }

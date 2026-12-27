@@ -50,10 +50,9 @@ function renderPrefs() {
   if (!box) return;
   const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   box.replaceChildren(
-    h('button', { type: 'button', title: 'the keyboard shortcuts (press ?)', on: { click: showKeys } }, 'Keys ?'),
+    h('button', { type: 'button', class: 'keysonly', title: 'the keyboard shortcuts (press ?)', on: { click: showKeys } }, 'Keys ?'),
     h('button', { type: 'button', title: 'light, dark, or follow this Mac', on: { click: () => setPref('theme', next(['auto', 'light', 'dark'], prefs.theme)) } }, 'Theme: ' + prefs.theme),
-    h('button', { type: 'button', title: 'how close the rows sit', on: { click: () => setPref('density', next(['comfortable', 'compact'], prefs.density)) } }, 'Rows: ' + prefs.density),
-    ...(privateView ? [] : [h('a', { class: 'btn', href: '/private/on', title: 'hide every name, number and message, on the server, for showing this page to others' }, 'Private view: off')]));
+    h('button', { type: 'button', title: 'how close the rows sit', on: { click: () => setPref('density', next(['comfortable', 'compact'], prefs.density)) } }, 'Rows: ' + prefs.density));
 }
 applyPrefs();
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -65,7 +64,7 @@ function h(tag, props, ...kids) {
     else if (k === 'on') for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn);
     else if (v !== false && v != null) e.setAttribute(k, v);
   }
-  for (const k of kids.flat()) {
+  for (const k of kids.flat(Infinity)) { // a list inside a list is still elements, never "[object ...]"
     if (k == null || k === false) continue;
     e.append(k.nodeType ? k : document.createTextNode(String(k)));
   }
@@ -111,13 +110,21 @@ function refreshBadges() {
   }
 }
 
-let navName = '';
+let navName = '', navShown = '';
 function renderNav() {
-  document.getElementById('nav').replaceChildren(...TABS.map(([href, label]) => {
+  const nav = document.getElementById('nav'), x = nav.scrollLeft;
+  nav.replaceChildren(...TABS.map(([href, label]) => {
     const key = href.slice(2), n = badges[key], on = key === navName;
     return h('a', { href, class: on ? 'on' : '', 'aria-current': on ? 'page' : false }, label,
       n > 0 ? h('span', { class: 'count', title: n + ' ' + (key === 'today' ? 'need you' : key === 'drafts' ? 'to open' : 'waiting') }, String(n)) : null);
   }));
+  nav.scrollLeft = x;
+  const on = nav.querySelector('.on');
+  // Only when you changed tab: a count arriving must not move what you scrolled to.
+  if (on && navName !== navShown) {
+    navShown = navName;
+    nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2;
+  }
 }
 
 // The page's actions. The server wants the key cookie, a same-origin POST and
@@ -157,13 +164,16 @@ function ago(iso) {
   const m = s / 60;
   if (m < 90) return Math.round(m) + ' min';
   const hr = m / 60;
-  if (hr < 36) { const n = Math.round(hr); return n + (n === 1 ? ' hour' : ' hours'); }
+  if (hr < 23.5) { const n = Math.round(hr); return n + (n === 1 ? ' hour' : ' hours'); }
   const d = hr / 24;
   if (d < 60) return dayCount(Math.round(d));
   const n = Math.round(d / 30);
   return n + (n === 1 ? ' month' : ' months');
 }
 const dayCount = (n) => n + (n === 1 ? ' day' : ' days');
+const daysSince = (n) => (n === 0 ? 'today' : dayCount(n)); // a count of whole days, as you would say it
+// A calendar day from the server ("2026-11-27") as "27 Nov"; noon, so no time zone moves it.
+const shortDay = (s) => new Date(String(s).slice(0, 10) + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 // How old a copy is, in words: "14 min old", and "just taken" rather than "now old".
 const copyAge = (iso) => { const a = ago(iso); return a === 'now' ? 'just taken' : a + ' old'; };
 const stamp = (iso) => iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
@@ -188,11 +198,15 @@ function clip(s, n) {
   s = String(s || '').replace(/\s+/g, ' ').trim();
   return s.length > n ? s.slice(0, n - 1) + '…' : s;
 }
+const MEDIA = { 1: 'photo', 2: 'video', 3: 'voice message', 4: 'contact', 5: 'location', 8: 'file', 15: 'sticker', 46: 'poll' };
 function said(m) {
   if (m.text) return m.text;
-  if (m.caption) return '[media] ' + m.caption;
-  return '[message type ' + m.type + ', no text]';
+  if (m.caption) return '[' + (MEDIA[m.type] || 'media') + '] ' + m.caption;
+  return '[' + (MEDIA[m.type] || 'message with no text') + ']';
 }
+// A person is the usual case: only a group, a channel or a broadcast is marked.
+const named = (name, kind) => [name, kind && kind !== 'person' ? [' ', tag(kind)] : null];
+const draftTag = (d) => tag('draft #' + d.id + (d.status === 'draft' ? ' waits' : ' ' + d.status));
 // The one place a WhatsApp send link is made. The phone is digits only. The text,
 // when there is one, is the person's own saved draft text and nothing else:
 // never a message, a join request line, a link somebody sent or any other
@@ -212,10 +226,10 @@ function waUrl(phone, draft) {
 }
 // A link that opens the chat and types nothing. The click goes through openChat,
 // never to the anchor by itself, so that wa can count the chat first.
-function chatLink(phone) {
+function chatLink(phone, cls) {
   const url = waUrl(phone, null);
   if (!url) return null;
-  const a = h('a', { href: url, title: 'opens the chat in WhatsApp; nothing is typed or sent' }, 'Open chat');
+  const a = h('a', { href: url, class: cls || 'btn quiet', title: 'opens the chat in WhatsApp; nothing is typed or sent' }, 'Open chat');
   a.addEventListener('click', (e) => { e.preventDefault(); openChat(url, phone); });
   return a;
 }
@@ -232,8 +246,8 @@ const linkTag = (k) => k && k.label ? tag(k.label, k.kind === 'unusual' ? 'fail'
 // head: [[label, class?]...]; rows: [{cells: [...], click?}...]. A long list given a limit
 // starts with that many rows and a "Show N more" button below it.
 const LIST_START = 10, QUEUE_START = 7;
-function table(head, rows, limit) {
-  if (!rows.length) return empty('Nothing here.');
+function table(head, rows, limit, none) {
+  if (!rows.length) return empty(none || 'Nothing here.');
   // A row that opens something is reachable with Tab and opens with Enter or Space,
   // unless the key came from a button or link inside it.
   const keys = (fn) => (e) => {
@@ -273,12 +287,12 @@ function chart(days) {
   days.forEach((d, i) => {
     const x = L + i * bw, hr = ph * d.received / max, hs = ph * d.sent / max;
     s.append(svg('g', null,
-      svg('title', null, d.day + ': ' + d.sent + ' sent, ' + d.received + ' received'),
+      svg('title', null, shortDay(d.day) + ': ' + d.sent + ' sent, ' + d.received + ' received'),
       svg('rect', { class: 'r', x: x + bw * 0.1, y: T + ph - hr, width: bw * 0.38, height: hr, rx: 1 }),
       svg('rect', { class: 's', x: x + bw * 0.52, y: T + ph - hs, width: bw * 0.38, height: hs, rx: 1 })));
   });
   if (days.length) {
-    s.append(svg('text', { x: L, y: H - 5 }, days[0].day), svg('text', { x: W - R, y: H - 5, 'text-anchor': 'end' }, days[days.length - 1].day));
+    s.append(svg('text', { x: L, y: H - 5 }, shortDay(days[0].day)), svg('text', { x: W - R, y: H - 5, 'text-anchor': 'end' }, shortDay(days[days.length - 1].day)));
   }
   return h('div', null, s, h('div', { class: 'legend' }, h('span', null, h('i', { class: 'si' }), 'sent'), h('span', null, h('i', { class: 'ri' }), 'received')));
 }
@@ -345,49 +359,50 @@ function overview() {
   const digest = api('digest'), daily = api('daily'), schema = api('schema'), reqs = api('requests'), unread = api('unread'), today = api('today');
   const rows = (s, suffix) => ((s || []).find((t) => t.name.endsWith('.' + suffix)) || {}).rows;
   const T = (title, call, build) => later(call, build, title, 'tile');
+  const state = later(today, (t) => h('div', { class: 'todayhead' }, h('div', { class: 'big' },
+    t.need ? h('a', { href: '#/today' }, t.need + (t.need === 1 ? ' chat needs' : ' chats need') + ' you') : 'Nothing needed you in this copy')), 'What needs you');
   const tiles = h('div', { class: 'tiles' },
-    T('need you today', today, (t) => tile('need you today', num(t.need), countsText(Object.fromEntries(Object.entries(t.counts || {}).filter(([k]) => k !== 'follow'))), '#/today', t.need > 0)),
-    T('messages', schema, (s) => tile('messages', num(rows(s, 'ZWAMESSAGE')))),
-    T('chats', schema, (s) => tile('chats', num(rows(s, 'ZWACHATSESSION')))),
     T('waiting for you', digest, (d) => tile('waiting for you', num(d.waiting), d.waiting_over_2_days ? d.waiting_over_2_days + ' over 2 days' : '', '#/waiting', d.waiting_over_2_days > 0)),
     T('not answering you', digest, (d) => tile('not answering you', num(d.not_answering), '', '#/waiting')),
     T('unread chats', unread, (u) => tile('unread chats', u.length >= 50 ? '50+' : num(u.length), '', '#/waiting')),
-    T('join requests', reqs, (q) => tile('join requests', num(q.total), countsText(q.counts), '#/requests', q.total > 0)),
+    T('join requests', reqs, (q) => tile('join requests', num(q.total), '', '#/requests', q.total > 0)),
     T('drafts to open', digest, (d) => tile('drafts to open', num(d.drafts_to_open), d.drafts_opened_not_seen_sent ? d.drafts_opened_not_seen_sent + ' opened' : '', '#/drafts')),
     T('open promises', digest, (d) => tile('open promises', num(d.open_promises), '', '#/promises')));
-  return [tiles,
+  return [state, tiles,
     later(daily, (d) => card('Messages per day', 'last 30 days, group events and calls left out', chart(d.days || [])), 'Messages per day', 'tall'),
+    later(schema, (s) => h('p', { class: 'hint totals' }, num(rows(s, 'ZWAMESSAGE')) + ' messages in ' + num(rows(s, 'ZWACHATSESSION')) + ' chats on this Mac.'), 'Totals'),
     h('div', { class: 'grid' },
       later(digest, (d) => card('Waiting the longest', 'people who wrote last',
-        table([['Who'], ['Kind'], ['Why'], ['Waiting', 'num']], (d.longest_waiting || []).map((a) => ({ cells: [a.name, tag(a.kind), (a.why || []).join(', '), dayCount(a.days)] })))), 'Waiting the longest'),
+        table([['Who'], ['Why'], ['Waiting', 'num']], (d.longest_waiting || []).map((a) => ({ cells: [named(a.name, a.kind), (a.why || []).join(', '), daysSince(a.days)] })), 0, 'Nobody is waiting.')), 'Waiting the longest'),
       later(reqs, (rq) => card('People waiting to be let in', rq.total ? rq.total + ' in all' : '',
-        table([['Who'], ['Group'], ['State'], ['Days', 'num']], (rq.requests || []).slice(0, 6).map((r) => ({ cells: [r.name || r.phone || r.jid, r.group, tag(r.state, r.state), dayCount(r.days_waiting)] })))), 'People waiting to be let in'),
+        table([['Who'], ['Group'], ['State'], ['Waiting', 'num']], (rq.requests || []).slice(0, 6).map((r) => ({ cells: [r.name || r.phone || r.jid, r.group, tag(r.state, r.state), daysSince(r.days_waiting)] })), 0, 'Nobody is waiting to be let in.')), 'People waiting to be let in'),
       later(digest, (d) => card('Outreach', 'one row per round',
         table([['Round'], ['People', 'num'], ['To open', 'num'], ['Opened', 'num'], ['Sent', 'num'], ['Answered', 'num'], ['No answer 3d', 'num']],
-          (d.campaigns || []).map((c) => ({ cells: [c.name, num(c.people), num(c.to_open), num(c.opened), num(c.sent), num(c.answered), num(c.no_answer_3d)] })))), 'Outreach'),
-      later(digest, (d) => card('Snoozes ending soon', '', table([['Who'], ['Back at']], (d.snoozes_ending || []).map((s) => ({ cells: [s.name, stamp(s.at)] })))), 'Snoozes ending soon'))];
+          (d.campaigns || []).map((c) => ({ cells: [c.name, num(c.people), num(c.to_open), num(c.opened), num(c.sent), num(c.answered), num(c.no_answer_3d)] })), 0, 'No outreach rounds.')), 'Outreach'),
+      later(digest, (d) => card('Snoozes ending soon', '', table([['Who'], ['Back at']], (d.snoozes_ending || []).map((s) => ({ cells: [s.name, stamp(s.at)] })), 0, 'No snoozes ending soon.')), 'Snoozes ending soon'))];
 }
 
 function waiting() {
   const go = (c) => () => openThread(c.jid);
   return [
     later(api('inbox'), (inbox) => card('Waiting for your reply', 'conversations where the next move is yours; click one to read it',
-      table([['Who'], ['Kind'], ['Why'], ['Their last message'], ['Ago', 'num'], ['Draft']], (inbox || []).map((a) => ({
+      table([['Who'], ['Why'], ['Their last message'], ['Ago', 'num'], ['Draft']], (inbox || []).map((a) => ({
         click: go(a.chat),
-        cells: [a.chat.name || a.chat.jid, tag(a.chat.kind), (a.why || []).map((w) => tag(w)), clip(said(a.last_message), 110), when(a.last_message.time),
-          a.draft ? tag('draft #' + a.draft.id + ' ' + a.draft.status) : ''],
-      })), LIST_START)), 'Waiting for your reply'),
+        cells: [named(a.chat.name || a.chat.jid, a.chat.kind), (a.why || []).map((w) => tag(w)), clip(said(a.last_message), 110), when(a.last_message.time),
+          a.draft ? draftTag(a.draft) : ''],
+      })), LIST_START, 'Nobody is waiting for your reply.')), 'Waiting for your reply'),
     later(api('followup'), (follow) => card('You wrote last', 'no answer yet',
-      table([['Who'], ['Your last message'], ['Ago', 'num']], (follow || []).map((w) => ({ click: go(w.chat), cells: [w.chat.name || w.chat.jid, clip(said(w.last_message), 110), when(w.last_message.time)] })), LIST_START)), 'You wrote last'),
+      table([['Who'], ['Your last message'], ['Ago', 'num']], (follow || []).map((w) => ({ click: go(w.chat), cells: [w.chat.name || w.chat.jid, clip(said(w.last_message), 110), when(w.last_message.time)] })), LIST_START, 'Everyone you wrote to has answered.')), 'You wrote last'),
     later(api('unread'), (unread) => card('Unread', 'unread or marked unread',
-      table([['Chat'], ['Kind'], ['Unread', 'num'], ['Preview'], ['Ago', 'num']], (unread || []).map((c) => ({ click: go(c), cells: [c.name || c.jid, tag(c.kind), c.unread < 0 ? 'marked' : num(c.unread), clip(c.last_text, 90), when(c.last_message)] })), LIST_START)), 'Unread')];
+      table([['Chat'], ['Unread', 'num'], ['Preview'], ['Ago', 'num']], (unread || []).map((c) => ({ click: go(c), cells: [named(c.name || c.jid, c.kind), c.unread < 0 ? 'marked' : num(c.unread), clip(c.last_text, 90), when(c.last_message)] })), LIST_START, 'Nothing unread.')), 'Unread')];
 }
 
 function requests() {
   // The drafts only add each person's draft to the table: the table reads without them.
   const drafts = api('drafts').then((v) => ({ v }), (e) => ({ e }));
-  return [h('div', { class: 'note' }, 'To let someone in: open the group in WhatsApp, Group info, Pending requests. wa never lets anyone in or turns anyone down. ' +
-      'Someone you turned down stays listed until the window ends; hide them with Done (Undo brings them back).'),
+  return [h('details', { class: 'howto' }, h('summary', null, 'How to let someone in'),
+      h('p', null, 'To let someone in: open the group in WhatsApp, Group info, Pending requests. wa never lets anyone in or turns anyone down. ' +
+        'Someone you turned down stays listed until the window ends; hide them with Done (Undo brings them back).')),
     later(Promise.all([api('requests'), drafts]), ([r, dr]) => {
       const byID = new Map((dr.v || []).map((d) => [d.id, d]));
       const groups = new Map();
@@ -397,22 +412,23 @@ function requests() {
         groups.get(g).push(q);
       }
       const rows = [];
+      const again = (r.requests || []).some((q) => q.asked > 1); // the column only when someone asked twice
       for (const [g, qs] of groups) {
         rows.push({ header: [g, h('span', { class: 'hint' }, ' · ' + qs.length + (qs.length === 1 ? ' person' : ' people'))] });
         for (const q of qs) {
           // A draft of the person's own, if one still waits: its text is the link's text.
           const d = q.draft ? byID.get(q.draft) : null;
           rows.push({
-            cells: [h('span', { class: 'who' }, q.name || q.phone || q.jid), tag(q.state, q.state), dayCount(q.days_waiting), q.asked > 1 ? q.asked + '×' : '1×',
-              q.they_wrote ? when(q.they_wrote) : '', (q.links || []).map((l, i) => h('div', null, h('div', { class: 'clip' }, l), linkTag((q.link_kinds || [])[i]))),
+            cells: [h('span', { class: 'who' }, q.name || q.phone || q.jid), tag(q.state, q.state), daysSince(q.days_waiting), ...(again ? [q.asked > 1 ? q.asked + '×' : ''] : []),
+              q.they_wrote ? when(q.they_wrote) : '', h('div', null, (q.links || []).map((l, i) => h('div', null, h('div', { class: 'clip' }, l), linkTag((q.link_kinds || [])[i])))),
               h('div', null, d ? draftView(d, d.phone, d.group, 140) : chatLink(q.phone), chatActs(q.jid))],
           });
         }
       }
       const counts = countsText(r.counts);
       return [dr.e ? h('div', { class: 'note bad' }, 'The drafts could not be read: ' + dr.e.message) : null,
-        card('Waiting to be let in', r.total + ' since ' + (r.since || '').slice(0, 10) + (counts ? ' · ' + counts : '') + (r.hidden ? ' · ' + r.hidden + ' marked done' : ''),
-          table([['Who'], ['State'], ['Waiting', 'num'], ['Asked', 'num'], ['They wrote'], ['Links they sent'], ['']], rows))];
+        card('Waiting to be let in', r.total + (r.since ? ' since ' + shortDay(r.since) : '') + (counts ? ' · ' + counts : '') + (r.hidden ? ' · ' + r.hidden + ' marked done' : ''),
+          table([['Who'], ['State'], ['Waiting', 'num'], ...(again ? [['Asked', 'num']] : []), ['They wrote'], ['Links they sent'], ['']], rows, 0, 'Nobody is waiting to be let in.'))];
     }, 'Waiting to be let in')];
 }
 
@@ -438,20 +454,21 @@ function drafts() {
         const done = list.length - toOpen.length;
         body.replaceChildren(
           camps.length > 1 ? chips('Round', [['', 'All']].concat(camps.map((c) => [c, c])), st.camp, (v) => { st.camp = v; draw(); }) : null,
-          h('div', { class: 'progress' },
+          !list.length ? null : h('div', { class: 'progress' },
             h('progress', { value: String(done), max: String(Math.max(list.length, 1)), 'aria-label': 'drafts opened' }),
             h('span', null, done + ' of ' + list.length + ' opened' + (toOpen.length ? ' · ' + toOpen.length + ' to open' : '')),
             nextUrl ? button('Open next draft', () => openDraft(nextUrl, draft).then(() => route(true)), 'primary') : null,
             !nextUrl && toOpen.length ? h('span', { class: 'hint' }, 'The next one has no number to link: open it from its row.') : null),
-          table([['#'], ['To'], ['Status'], ['Round'], ['Draft'], ['Made', 'num']],
-            list.map((d) => ({ cells: ['#' + d.id, d.chat || d.chat_jid, tag(d.status, d.status === 'sent' || d.status === 'replied' ? 'ok' : ''), d.campaign || '', draftView(d, d.phone, d.group, 140), when(d.created)] })), LIST_START));
+          table([['#'], ['To'], ...(camps.length ? [['Round']] : []), ['Draft'], ['Made', 'num']],
+            list.map((d) => ({ cells: ['#' + d.id, [d.chat || d.chat_jid, d.status === 'draft' ? null : [' ', tag(d.status, d.status === 'sent' || d.status === 'replied' ? 'ok' : '')]],
+              ...(camps.length ? [d.campaign || ''] : []), draftView(d, d.phone, d.group, 140), when(d.created)] })), LIST_START, 'No drafts waiting.'));
       }
       draw();
       return card('Drafts', 'not sent yet; Open in WhatsApp types one into its chat and you press Send', body);
     }, 'Drafts'),
     later(api('campaigns'), (camps) => card('Outreach rounds', '',
       table([['Round'], ['People', 'num'], ['To open', 'num'], ['Opened', 'num'], ['Sent', 'num'], ['Other words', 'num'], ['Answered', 'num'], ['No answer 3d', 'num'], ['Started', 'num']],
-        (camps || []).map((c) => ({ cells: [c.name, num(c.people), num(c.to_open), num(c.opened), num(c.sent), num(c.other_words), num(c.answered), num(c.no_answer_3d), when(c.created)] })))), 'Outreach rounds')];
+        (camps || []).map((c) => ({ cells: [c.name, num(c.people), num(c.to_open), num(c.opened), num(c.sent), num(c.other_words), num(c.answered), num(c.no_answer_3d), when(c.created)] })), 0, 'No outreach rounds.')), 'Outreach rounds')];
 }
 
 function threadView(t) {
@@ -480,8 +497,8 @@ function chats(jid) {
     const rows = [...st.rows].sort(key[sort.value]);
     const more = st.rows.length >= st.limit && st.limit < 200 ? button('Show more', () => { st.limit = 200; fill(); })
       : st.rows.length >= 200 ? h('div', { class: 'hint' }, 'The newest 200 are shown: search by name to find others.') : null;
-    list.replaceChildren(table([['Chat'], ['Kind'], ['Messages', 'num'], ['Last', 'num']],
-      rows.map((c) => ({ click: () => openThread(c.jid), sel: c.jid === jid, cells: [c.name || c.jid, tag(c.kind), num(c.messages), when(c.last_message)] }))), more);
+    list.replaceChildren(table([['Chat'], ['Messages', 'num'], ['Last', 'num']],
+      rows.map((c) => ({ click: () => openThread(c.jid), sel: c.jid === jid, cells: [named(c.name || c.jid, c.kind), num(c.messages), when(c.last_message)] })), 0, 'No chat matches.'), more);
   }
   function drawFilters() {
     filters.replaceChildren(chips('Kind', [['', 'All'], ['person', 'People'], ['group', 'Groups'], ['channel', 'Channels'], ['broadcast', 'Broadcasts']], st.kind, (v) => { st.kind = v; drawFilters(); fill(); }));
@@ -498,19 +515,21 @@ function chats(jid) {
   sort.addEventListener('change', drawList);
   query.addEventListener('keydown', (e) => { if (e.key === 'Enter') fill(); });
   if (jid) {
+    const back = () => h('a', { class: 'btn quiet back', href: '#/chats' }, '← All chats');
     pane.replaceChildren(card('Chat', '', h('div', { class: 'hint' }, 'Reading…')));
     api('thread', { chat: jid, limit: '80' }).then(
-      (t) => pane.replaceChildren(card(t.chat.name || t.chat.jid, t.chat.kind + ' · last ' + (t.messages || []).length + ' messages · plain text, written by others', threadView(t))),
-      (e) => pane.replaceChildren(h('div', { class: 'note bad' }, 'Could not read the chat: ' + e.message)));
+      (t) => pane.replaceChildren(back(), card(t.chat.name || t.chat.jid, t.chat.kind + ' · last ' + (t.messages || []).length + ' messages · plain text, written by others', threadView(t))),
+      (e) => pane.replaceChildren(back(), h('div', { class: 'note bad' }, 'Could not read the chat: ' + e.message)));
   }
   drawFilters();
   fill();
-  return [h('div', { class: 'bar' }, query, h('button', { on: { click: fill } }, 'Find'), sort), filters,
-    h('div', { class: 'split' }, card('Chats', 'click one to read it', list), pane)];
+  // On a narrow screen an open chat is the whole page, with a way back to the list.
+  return [h('div', { class: 'picker' + (jid ? ' open' : '') }, h('div', { class: 'bar' }, query, h('button', { on: { click: fill } }, 'Find'), sort), filters),
+    h('div', { class: 'split' + (jid ? ' open' : '') }, card('Chats', 'click one to read it', list), pane)];
 }
 
 function copyButton(label, text) {
-  const b = h('button', { type: 'button' }, label);
+  const b = h('button', { type: 'button', class: 'quiet' }, label);
   b.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Copy failed'; }
     setTimeout(() => { b.textContent = label; }, 1500);
@@ -700,55 +719,66 @@ function today() {
 function todayView(t) {
   const rows = t.rows || [];
   const list = h('div', { class: 'queue' });
-  const detail = h('div', null, card('Pick a chat', '', empty('j and k move, o opens the chat in WhatsApp (with the draft typed in, if one waits; nothing is sent), d marks it done. ? lists every key.')));
+  const detail = h('div', null, card('Pick a chat', '', h('p', { class: 'empty keysonly' }, 'j and k move, o opens the chat in WhatsApp (with the draft typed in, if one waits; nothing is sent), d marks it done. ? lists every key.')));
+  const split = h('div', { class: 'split' }, card('Queue', h('span', { class: 'keysonly' }, 'j / k to move · o to open · ? for keys'), list), detail);
+  const narrow = () => window.matchMedia('(max-width: 900px)').matches;
+  // A narrow screen shows the list or the chat, never one under the other.
+  const back = () => {
+    split.classList.remove('open');
+    const row = list.querySelector('.qrow.sel');
+    if (row) { row.focus({ preventScroll: true }); row.scrollIntoView({ block: 'center' }); }
+  };
+  const backButton = () => button('← All chats', back, 'back');
   let cur = -1, shown = 0, visible = QUEUE_START;
   const keep = keepSel;
   keepSel = null;
-  todaySel = () => ({ jid: cur >= 0 ? rows[cur].jid : null, idx: cur });
+  todaySel = () => ({ jid: cur >= 0 ? rows[cur].jid : null, idx: cur, open: split.classList.contains('open') });
   function paint() {
     // A row is a name, one line of what they said, and one line of facts.
     const els = rows.slice(0, visible).map((r, i) => {
       // The server's reasons often say a draft waits already; say it once.
       const draftSaid = (r.why || []).some((w) => /draft #\d/.test(w));
       const facts = [...(r.why || []), r.draft && !draftSaid ? 'draft #' + r.draft.id + (r.draft.status === 'draft' ? ' waits' : ' ' + r.draft.status) : null, r.suggestion ? 'suggested reply' : null].filter(Boolean);
-      return h('div', { class: 'qrow' + (i === cur ? ' sel' : ''), tabindex: '0', role: 'button', on: { click: () => show(i), keydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(i); } } } },
-        h('div', { class: 'qtop' }, h('strong', null, r.chat || r.jid), r.group ? tag('group') : null, tag(r.kind, r.kind), h('span', { class: 'when' }, dayCount(r.days))),
+      return h('div', { class: 'qrow' + (i === cur ? ' sel' : ''), tabindex: '0', role: 'button', on: { click: () => show(i, true), keydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(i, true); } } } },
+        h('div', { class: 'qtop' }, h('strong', null, r.chat || r.jid), r.group ? tag('group') : null, tag(r.kind, r.kind), h('span', { class: 'when' }, daysSince(r.days))),
         r.text ? h('div', { class: 'qtext' }, clip(r.text, 150)) : null,
         facts.length ? h('div', { class: 'qfacts' }, facts.join(' · ')) : null);
     });
     if (rows.length > visible) els.push(button('Show ' + (rows.length - visible) + ' more', () => { visible = rows.length; paint(); }, 'more'));
     list.replaceChildren(...els);
   }
-  async function show(i) {
+  async function show(i, asked) {
     if (i < 0 || i >= rows.length) return;
     cur = i; if (i >= visible) visible = i + 1; paint();
+    if (asked) { split.classList.add('open'); if (narrow()) window.scrollTo(0, 0); }
     const mine = ++shown;
     const r = rows[i];
-    const plain = chatLink(r.phone);
+    const plain = chatLink(r.phone, 'btn');
+    // The same order on every chat: the one thing to do, then Done, Snooze, and the rest.
     const acts = h('div', { class: 'acts' },
       r.draft && waUrl(r.phone, r.draft) ? null : plain, // with a link-able draft, its own link opens the chat
-      plain || r.draft ? null : h('span', { class: 'hint' }, privateView ? 'Hidden in the private view: switch it off to open chats in WhatsApp.' : 'A group has no link of its own: open WhatsApp and search for this name.'),
+      chatActs(r.jid),
       copyButton('Copy name', r.chat || r.jid),
-      chatActs(r.jid));
+      plain || r.draft ? null : h('span', { class: 'hint' }, privateView ? 'Hidden in the private view: switch it off to open chats in WhatsApp.' : 'A group has no link of its own: open WhatsApp and search for this name.'));
     const extra = [];
     // The draft is the person's own text; r.text, the line that asks, is not.
     if (r.draft) extra.push(h('div', { class: 'draftbox' }, h('div', { class: 'hint' }, 'Draft #' + r.draft.id + ' (' + r.draft.status + (r.draft.campaign ? ', ' + r.draft.campaign : '') + ')'),
       draftView(r.draft, r.phone, r.group, 0)));
     if (r.suggestion) extra.push(suggestionBox(r.suggestion));
     if ((r.links || []).length) extra.push(h('div', { class: 'draftbox' }, h('div', { class: 'hint' }, 'Links they sent (plain text: check them before you open one)'), (r.links || []).map((l, i) => h('div', null, h('code', null, l), ' ', linkTag((r.link_kinds || [])[i])))));
-    detail.replaceChildren(card(r.chat || r.jid, (r.why || []).join(' · '), acts, ...extra, h('div', { class: 'hint' }, 'Reading…')));
+    detail.replaceChildren(backButton(), card(r.chat || r.jid, (r.why || []).join(' · '), acts, ...extra, h('div', { class: 'hint' }, 'Reading…')));
     try {
       const th = await api('thread', { chat: r.jid, limit: '30' });
       if (mine !== shown) return;
-      detail.replaceChildren(card(r.chat || r.jid, (r.why || []).join(' · '), acts, ...extra, threadView(th)));
+      detail.replaceChildren(backButton(), card(r.chat || r.jid, (r.why || []).join(' · '), acts, ...extra, threadView(th)));
     } catch (e) {
-      if (mine === shown) detail.replaceChildren(card(r.chat || r.jid, (r.why || []).join(' · '), acts, ...extra, h('div', { class: 'note bad' }, 'Could not read the chat: ' + e.message)));
+      if (mine === shown) detail.replaceChildren(backButton(), card(r.chat || r.jid, (r.why || []).join(' · '), acts, ...extra, h('div', { class: 'note bad' }, 'Could not read the chat: ' + e.message)));
     }
   }
   setKeys((e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || /^(input|textarea|select)$/i.test((e.target && e.target.tagName) || '')) return;
-    if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); show(Math.min(rows.length - 1, cur + 1)); }
-    else if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); show(Math.max(0, cur - 1)); }
+    if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); show(Math.min(rows.length - 1, cur + 1), true); }
+    else if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); show(Math.max(0, cur - 1), true); }
     else if (e.key === 'o' && cur >= 0) {
       // The same path as the button: with a draft, it records the opening first.
       const r = rows[cur];
@@ -763,32 +793,31 @@ function todayView(t) {
   paint();
   if (keep && rows.length) {
     let i = rows.findIndex((x) => x.jid === keep.jid);
+    // The chat you had open stays open. One you just finished is gone: back to the list.
+    const same = i >= 0;
     if (i < 0) i = Math.min(Math.max(keep.idx, 0), rows.length - 1);
-    show(i);
+    show(i, same && keep.open);
   } else if (rows.length && window.matchMedia('(min-width: 901px)').matches) show(0); // a wide screen opens on the top chat; a narrow one waits for a tap
   const follows = (t.counts || {}).follow || 0;
   const age = t.snapshot_age_minutes;
-  const late = age != null && age > 90;
-  const headline = t.need === 0 ? '✓ All caught up' : t.need + (t.need === 1 ? ' chat needs' : ' chats need') + ' you';
+  const old = age == null || age > 90; // the line under the header says since when
+  const headline = t.need === 0 ? (old ? 'Nothing needed you in this copy' : '✓ All caught up') : t.need + (t.need === 1 ? ' chat needs' : ' chats need') + ' you';
   const sub = [
-    t.need === 0 ? 'Nothing needs you right now.' : 'Most pressing first: answers you waited for, ended snoozes, replies you owe, drafts, promises.',
+    t.need === 0 ? (old ? 'Newer messages are not in it.' : 'Nothing needs you right now.') : 'Most pressing first: answers you waited for, ended snoozes, replies you owe, drafts, promises.',
     ...(follows ? [' ', h('a', { href: '#/waiting' }, follows + ' ha' + (follows === 1 ? 's' : 've') + ' not answered you'), '.'] : []),
     rows.length < t.total ? ' The top ' + rows.length + ' are shown.' : null];
-  const top = h('div', { class: 'todayhead' },
-    h('div', null, h('div', { class: 'big' }, headline), h('div', { class: 'hint' }, sub)),
-    // Said only when the list may be out of date: when the copy is fresh, the header says so quietly.
-    late || age == null ? h('span', { class: 'pill warn', title: 'how old the copy of your chats is that this list comes from' },
-      age == null ? 'copy of unknown age' : 'copy ' + copyAge(new Date(Date.now() - age * 60e3).toISOString())) : null);
-  return [top, rows.length ? h('div', { class: 'split' }, card('Queue', 'j / k to move · o to open · ? for keys', list), detail) : null];
+  const top = h('div', { class: 'todayhead' }, h('div', null, h('div', { class: 'big' }, headline), h('div', { class: 'hint' }, sub)));
+  return [top, rows.length ? split : null];
 }
 
 function promises() {
-  return [h('div', { class: 'note' }, 'Messages where you said you would do something, and you have not written in that chat since. wa finds them by phrases ("I\'ll send", "îți trimit"), so some are not promises. Click a row to read the chat.'),
+  return [h('details', { class: 'howto' }, h('summary', null, 'How wa finds promises'),
+      h('p', null, 'Messages where you said you would do something, and you have not written in that chat since. wa finds them by phrases ("I\'ll send", "îți trimit"), so some are not promises. Click a row to read the chat.')),
     later(api('promises'), (ps) => card('Promises still open', 'the last 60 days, oldest first',
       table([['Said'], ['Chat'], ['Your message'], ['Phrase']], [...(ps || [])].sort((a, b) => new Date(a.time) - new Date(b.time)).map((q) => ({
         click: () => openThread(q.chat_jid),
         cells: [when(q.time, ' ago'), q.chat || q.chat_jid, clip(said(q), 160), q.phrase ? tag(q.phrase) : ''],
-      })), LIST_START)), 'Promises still open')];
+      })), LIST_START, 'No open promises.')), 'Promises still open')];
 }
 
 function health() {
@@ -833,7 +862,7 @@ function search() {
     }
     const more = all.length >= st.limit && st.limit < 200 ? button('Show more', () => { st.limit = 200; go(); }) : null;
     out.replaceChildren(card(shown.length + (shown.length === all.length ? '' : ' of ' + all.length) + ' newest matches', all.length >= 200 ? 'the newest 200: narrow it with the filters' : '',
-      table([['Time'], ['Chat'], ['From'], ['Text']], rows), more));
+      table([['Time'], ['Chat'], ['From'], ['Text']], rows, 0, 'No message matches.'), more));
   }
   async function go() {
     const text = input.value.trim();
@@ -851,26 +880,49 @@ function search() {
   return [h('div', { class: 'bar' }, input, h('button', { on: { click: go } }, 'Search')), filters, out];
 }
 
+// Why the last copy did not work, in plain words. The command's own words hold paths, so
+// they stay in Health and in the header pill's tooltip.
+function copyFailure(error) {
+  if (/no ChatStorage\.sqlite/i.test(error)) return 'WhatsApp has no chat database on this Mac to copy, so nothing newer can be read.';
+  if (/not permitted|permission denied/i.test(error)) return 'wa-snapshot may not read WhatsApp\'s folder: it needs Full Disk Access.';
+  return 'The last copy did not work.';
+}
+// One sentence under the header, only while what you read is old.
+function sayOld(s, late) {
+  const box = document.getElementById('stale');
+  if (!late) { box.hidden = true; box.replaceChildren(); return; }
+  box.replaceChildren(h('strong', null, 'These are your chats as of ' + stamp(s.manifest.created_at) + '.'), ' ',
+    ...(s.last_error ? [copyFailure(s.last_error.error), ' ', h('a', { href: '#/health' }, 'See Health')]
+      : ['Nothing newer has been copied: run ', h('code', null, 'wa refresh'), '.']));
+  box.hidden = false;
+}
+
 // The header: the Reload button is there at once; each pill appears when its own call answers.
 function snap() {
   const box = document.getElementById('snap');
   const copy = h('span', { class: 'pills' }), health = h('span', { class: 'pills' });
-  box.replaceChildren(copy, health, h('button', { title: 'read everything again', on: { click: () => route() } }, 'Reload'));
+  box.replaceChildren(copy, health,
+    ...(privateView ? [] : [h('a', { class: 'btn quiet', href: '/private/on', title: 'hide every name, number and message, on the server, for showing this page to others' }, 'Hide names')]),
+    h('button', { title: 'read everything again', on: { click: () => route() } }, 'Reload'));
   api('status').then((s) => {
     const kids = [];
+    let old = false;
     if (!s.manifest) kids.push(h('span', { class: 'pill bad' }, 'no snapshot yet: run wa refresh'));
     else {
       const sched = Number(s.schedule_minutes) || 0;
       const lateMs = (sched ? Math.max(90, 3 * sched) : 12 * 60) * 60e3;
       const late = (Date.now() - new Date(s.manifest.created_at).getTime()) > lateMs;
+      old = late;
       kids.push(h('span', { class: 'pill' + (late ? ' warn' : ''), title: sched ? 'a snapshot every ' + sched + ' minutes' : 'a snapshot only when you run wa refresh' },
         'copy ' + copyAge(s.manifest.created_at) + (sched ? '' : ' · not scheduled')));
       // What this page shows is of the copy it read last; a newer one is a click away.
       if (seenCopy === null) seenCopy = s.manifest.created_at;
       else if (s.manifest.created_at !== seenCopy) kids.push(h('button', { class: 'pill warn', title: 'a newer copy of your chats has been taken since this page read them', on: { click: () => route() } }, 'a newer copy is ready · Reload'));
     }
-    if (s.last_error) kids.push(h('span', { class: 'pill bad', title: s.last_error.error }, 'last snapshot failed ' + (ago(s.last_error.at) === 'now' ? 'just now' : ago(s.last_error.at) + ' ago')));
+    // While the copy is old the line under the header says why: no second pill for it.
+    if (s.last_error && !old) kids.push(h('span', { class: 'pill bad', title: s.last_error.error }, 'last snapshot failed ' + (ago(s.last_error.at) === 'now' ? 'just now' : ago(s.last_error.at) + ' ago')));
     copy.replaceChildren(...kids);
+    sayOld(s, old);
   }, (e) => copy.replaceChildren(h('span', { class: 'pill bad' }, e.message)));
   api('doctor').then((d) => {
     const fail = (d.counts || {}).fail || 0, warn = (d.counts || {}).warn || 0;
@@ -950,7 +1002,7 @@ if (demo) {
 if (privateView) {
   document.body.prepend(h('div', { class: 'private-banner', role: 'note' }, h('strong', null, 'PRIVATE VIEW'),
     ' names, numbers and messages are hidden before they reach this page; counts, dates and kinds are real. Read-only. ',
-    privateForced ? null : h('a', { href: '/private/off' }, 'Show real data')));
+    privateForced ? null : h('a', { href: '/private/off' }, 'Show names')));
 }
 renderPrefs();
 route();

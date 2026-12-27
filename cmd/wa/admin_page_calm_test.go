@@ -159,8 +159,8 @@ func TestAdminPageIsCalm(t *testing.T) {
 		t.Error("the header pill is not the short, quiet 'copy N min old'")
 	}
 	today := funcBody(t, src, "todayView")
-	if !strings.Contains(today, "late || age == null ? h('span', { class: 'pill warn'") || strings.Contains(today, "'pill' + (late") {
-		t.Errorf("Today says how old the copy is even when it is fresh:\n%s", today)
+	if strings.Contains(today, "'pill") {
+		t.Errorf("Today has a pill of its own again: the header and the line under it say how old the copy is:\n%s", today)
 	}
 
 	// 4: a queue row is a name, one line of what they said, one line of facts.
@@ -186,7 +186,7 @@ func TestAdminPageIsCalm(t *testing.T) {
 
 	// 6: a long table starts short, and the rest is one button away that keeps focus.
 	table := funcBody(t, src, "table")
-	for _, want := range []string{"function table(head, rows, limit)", "'Show ' + (rows.length - limit) + ' more'", "first.focus()"} {
+	for _, want := range []string{"function table(head, rows, limit, none)", "'Show ' + (rows.length - limit) + ' more'", "first.focus()"} {
 		if !strings.Contains(table, want) {
 			t.Errorf("table() lost %q", want)
 		}
@@ -303,7 +303,7 @@ func TestPageTimeWordsRunInNode(t *testing.T) {
 		return rest[:strings.Index(rest, "\n")]
 	}
 	script := strings.Join([]string{
-		funcBody(t, src, "ago"), line("const dayCount = "), line("const dayKey = "), funcBody(t, src, "dayName"),
+		funcBody(t, src, "ago"), line("const dayCount = "), line("const daysSince = "), line("const dayKey = "), funcBody(t, src, "dayName"),
 		`const now = Date.now(), at = (ms) => new Date(now - ms).toISOString();
 const min = 60e3, hour = 60 * min, day = 24 * hour;
 const yest = new Date(); yest.setDate(yest.getDate() - 1);
@@ -311,6 +311,7 @@ const old = new Date(); old.setDate(old.getDate() - 5);
 console.log(JSON.stringify({
   none: ago(''), now: ago(at(30e3)), min: ago(at(14 * min)), hours: ago(at(3 * hour)), days: ago(at(3 * day)),
   fortyDays: ago(at(40 * day)), months: ago(at(100 * day)), one: dayCount(1), two: dayCount(2),
+  overADay: ago(at(27 * hour)), almost: ago(at(23 * hour)), zero: daysSince(0), dayTwo: daysSince(2),
   today: dayName(new Date().toISOString()), yesterday: dayName(yest.toISOString()), older: dayName(old.toISOString()),
 }));`,
 	}, "\n")
@@ -327,6 +328,7 @@ console.log(JSON.stringify({
 	want := map[string]string{
 		"none": "", "now": "now", "min": "14 min", "hours": "3 hours", "days": "3 days", "fortyDays": "40 days", "months": "3 months",
 		"one": "1 day", "two": "2 days", "today": "Today", "yesterday": "Yesterday",
+		"overADay": "1 day", "almost": "23 hours", "zero": "today", "dayTwo": "2 days",
 	}
 	for k, v := range want {
 		if got[k] != v {

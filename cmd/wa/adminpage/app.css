@@ -4,6 +4,8 @@
   --accent: #0e7a6e; --accent-ink: #fff; --sent: #128c7e; --recv: #9aa5b1;
   --warn: #b54708; --warn-bg: #fff4e5; --bad: #b42318; --bad-bg: #fee4e2; --ok: #067647; --ok-bg: #dcfae6;
   --mine: #dcf8c6; --mine-muted: #596273; --theirs: #f1f3f5;
+  --av-a: #dbeafe; --av-a-ink: #1e40af; --av-b: #fce7f3; --av-b-ink: #9d174d; --av-c: #ede9fe; --av-c-ink: #5b21b6;
+  --av-d: #ffedd5; --av-d-ink: #9a3412; --av-e: #dcfce7; --av-e-ink: #166534; --av-f: #cffafe; --av-f-ink: #155e75;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -11,6 +13,8 @@
     --accent: #25d366; --accent-ink: #06210f; --sent: #25d366; --recv: #5d6975;
     --warn: #fdb022; --warn-bg: #3a2a08; --bad: #fda29b; --bad-bg: #3b1311; --ok: #75e0a7; --ok-bg: #0b2e1d;
     --mine: #1f4d3a; --mine-muted: #c3d0c8; --theirs: #202a33;
+    --av-a: #172a4d; --av-a-ink: #bfdbfe; --av-b: #46162f; --av-b-ink: #fbcfe8; --av-c: #2e2253; --av-c-ink: #ddd6fe;
+    --av-d: #44210f; --av-d-ink: #fed7aa; --av-e: #0f3320; --av-e-ink: #bbf7d0; --av-f: #0b3640; --av-f-ink: #a5f3fc;
   }
 }
 :root[data-theme=dark] {
@@ -18,6 +22,8 @@
   --accent: #25d366; --accent-ink: #06210f; --sent: #25d366; --recv: #5d6975;
   --warn: #fdb022; --warn-bg: #3a2a08; --bad: #fda29b; --bad-bg: #3b1311; --ok: #75e0a7; --ok-bg: #0b2e1d;
   --mine: #1f4d3a; --mine-muted: #c3d0c8; --theirs: #202a33;
+  --av-a: #172a4d; --av-a-ink: #bfdbfe; --av-b: #46162f; --av-b-ink: #fbcfe8; --av-c: #2e2253; --av-c-ink: #ddd6fe;
+  --av-d: #44210f; --av-d-ink: #fed7aa; --av-e: #0f3320; --av-e-ink: #bbf7d0; --av-f: #0b3640; --av-f-ink: #a5f3fc;
 }
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] { color-scheme: dark; }
@@ -44,7 +50,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 8px 24px 32px; color: var(-
 footer details { flex: 1 1 28rem; }
 h2 { font-size: 15px; margin: 0 0 10px; }
 h2 small { color: var(--muted); font-weight: 400; margin-left: 6px; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; text-decoration: none; color: inherit; display: block; }
 a.tile:hover { border-color: var(--accent); }
 .tile .n { font-size: 26px; font-weight: 650; letter-spacing: -0.5px; }
@@ -62,7 +68,7 @@ tr.click:hover td, tr.sel td { background: var(--bg); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 .clip { max-width: 380px; overflow-wrap: anywhere; } /* a long link wraps */
-.tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--bg); border: 1px solid var(--line); margin-right: 4px; white-space: nowrap; }
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--bg); border: 1px solid var(--line); margin-right: 4px; white-space: nowrap; }
 .tag.answered { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
 .tag.new, .tag.asked { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
 .note { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
@@ -147,7 +153,7 @@ tr.click:focus-visible td { background: var(--bg); }
 .skip:focus { top: 8px; }
 
 /* The header: a count on a tab, the preferences, a newer copy. */
-nav a .count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); font-size: 11px; font-weight: 600; text-align: center; }
+nav a .count { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); font-size: 11px; font-weight: 600; text-align: center; }
 nav a.on .count { background: var(--accent-ink); color: var(--accent); }
 .prefs { display: flex; gap: 6px; }
 .prefs button { font-size: 12px; padding: 3px 9px; color: var(--muted); }
@@ -198,11 +204,9 @@ dialog.keys dd { margin: 0; }
 footer summary { cursor: pointer; }
 footer p { margin: 8px 0 0; max-width: 70ch; }
 
-/* Narrower than the nine tabs and the header together: the tabs take a row of their own, on one line, and scroll. */
-@media (max-width: 1180px) {
-  nav { flex: 1 1 100%; order: 3; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  nav a { white-space: nowrap; }
-}
+/* Nine tabs with their drawings are too wide to share a row with the header: they take their own, on one line, at every width, and scroll when it is narrow. */
+nav { flex: 1 1 100%; order: 3; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+nav a { white-space: nowrap; padding: 6px 9px; }
 
 /* A phone: two tiles a row, tables that stack. */
 @media (max-width: 640px) {
@@ -242,11 +246,98 @@ details.howto p { margin: 6px 0 0; max-width: 70ch; color: var(--ink); }
 .totals { margin: -6px 0 var(--gap); }
 .todayhead .big a { color: inherit; }
 /* A narrow screen shows the list or the open chat, never one under the other. */
-.back { display: none; margin-bottom: 8px; }
+.back, a.btn.back { display: none; margin-bottom: 8px; }
 @media (max-width: 900px) {
   .split.open > :first-child, .split:not(.open) > :last-child, .picker.open { display: none; }
-  .back { display: inline-block; }
+  .back, a.btn.back { display: inline-flex; }
 }
+/* The visual language. One set of icons, in the colour of the words beside them. */
+.ic { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.22em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ic.big { width: 1.35em; height: 1.35em; margin-right: 8px; vertical-align: -0.28em; }
+button, a.btn, nav a, .pill { display: inline-flex; align-items: center; gap: 6px; }
+h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* A face for every chat: the tint only tells rows apart. */
+.av { position: relative; flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 650; letter-spacing: .2px; }
+.av-art { display: inline-flex; }
+.av-a { background: var(--av-a); color: var(--av-a-ink); }
+.av-b { background: var(--av-b); color: var(--av-b-ink); }
+.av-c { background: var(--av-c); color: var(--av-c-ink); }
+.av-d { background: var(--av-d); color: var(--av-d-ink); }
+.av-e { background: var(--av-e); color: var(--av-e-ink); }
+.av-f { background: var(--av-f); color: var(--av-f-ink); }
+.av-g { background: var(--theirs); color: var(--ink); border: 1px solid var(--line); }
+.msg .who .av { width: 18px; height: 18px; font-size: 9px; margin-right: 5px; vertical-align: -4px; }
+.person { display: inline-flex; align-items: center; gap: 8px; text-align: left; }
+h2 .av { width: 32px; height: 32px; }
+/* What a chat needs, on its face and in the count under the headline. */
+.badge { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); color: var(--panel); }
+.badge .ic { width: 12px; height: 12px; stroke-width: 2.6; }
+.av .badge { position: absolute; right: -5px; bottom: -4px; width: 19px; height: 19px; border: 2px solid var(--panel); }
+.badge.k-answered { background: var(--ok); }
+.badge.k-snooze, .badge.k-join { background: var(--warn); }
+.badge.k-reply { background: var(--accent); color: var(--accent-ink); }
+.strip { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; }
+.count-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); font-size: 13px; text-decoration: none; }
+a.count-chip:hover { border-color: var(--accent); }
+.qrow { display: flex; gap: 12px; align-items: flex-start; }
+.qrow .av { width: 34px; height: 34px; font-size: 12px; margin-top: 2px; }
+.qbody { flex: 1; min-width: 0; }
+.qfacts, h2 small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+h2 small { display: inline-flex; }
+.why { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; }
+td .why { display: flex; white-space: nowrap; }
+.media { color: var(--muted); margin-right: 5px; }
+/* Waiting, as bars. */
+.aged { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.meter { width: 19px; height: 12px; flex: none; }
+.meter rect { fill: var(--line); }
+.meter rect.on { fill: var(--muted); }
+.meter.late rect.on { fill: var(--warn); }
+.hbar { width: 110px; height: 8px; flex: none; }
+.hbar rect.rest { fill: var(--line); }
+.hbar rect.on { fill: var(--accent); }
+.hbar.late rect.on { fill: var(--warn); }
+/* Drafts opened, and each outreach round. */
+.steps { display: inline-flex; flex-wrap: wrap; gap: 3px; max-width: 360px; }
+.steps i { width: 18px; height: 10px; border-radius: 3px; background: var(--line); }
+.steps i.on { background: var(--accent); }
+.round { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.round:last-child { border-bottom: 0; }
+.round-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.people { display: inline-flex; align-items: center; gap: 4px; }
+.stack-bar { display: block; width: 100%; height: 10px; margin: 6px 0; border-radius: 5px; background: var(--line); }
+.parts { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 12px; }
+.part { display: inline-flex; align-items: center; gap: 4px; }
+.stack-bar .p-answered { fill: var(--ok); }
+.part.p-answered .ic { color: var(--ok); }
+.stack-bar .p-waiting { fill: var(--accent); }
+.part.p-waiting .ic { color: var(--accent); }
+.stack-bar .p-quiet { fill: var(--warn); }
+.part.p-quiet .ic { color: var(--warn); }
+.stack-bar .p-opened { fill: var(--muted); }
+.stack-bar .p-todo { fill: var(--line); }
+.stack-bar .p-dropped { fill: var(--bad); }
+.part.p-dropped .ic { color: var(--bad); }
+/* Where someone who asked to join stands. */
+.track { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.track svg { width: 58px; height: 10px; flex: none; }
+.track line { stroke: var(--line); stroke-width: 2; }
+.track line.on { stroke: var(--accent); }
+.track circle { fill: var(--panel); stroke: var(--recv); stroke-width: 1.5; }
+.track circle.on { fill: var(--accent); stroke: var(--accent); }
+.track.s-answered line.on { stroke: var(--ok); }
+.track.s-answered circle.on { fill: var(--ok); stroke: var(--ok); }
+/* Cards, health, empty lists, rows that open. */
+.tile .n { display: flex; align-items: center; gap: 8px; }
+.tile .n .ic { width: 20px; height: 20px; color: var(--muted); }
+.tile.hot .n .ic { color: var(--warn); }
+.big.is-ok .ic { color: var(--ok); }
+.big.is-warn .ic { color: var(--warn); }
+.big.is-fail .ic { color: var(--bad); }
+.empty .ic.big { color: var(--muted); }
+tr.click > td:last-child { position: relative; padding-right: 24px; }
+tr.click > td:last-child::after { content: "›"; position: absolute; right: 8px; top: var(--cellpad); color: var(--muted); font-size: 17px; line-height: 1.2; }
 /* A touch screen: every control is at least 44 px high. */
 @media (pointer: coarse) {
   button, a.btn, a.pill, nav a, select, input, summary { min-height: 44px; }
@@ -254,5 +345,13 @@ details.howto p { margin: 6px 0 0; max-width: 70ch; color: var(--ink); }
   .qrow, tr.click { min-height: 44px; }
   .keysonly { display: none !important; } /* no keyboard: nothing about keys */
   .back { min-height: 44px; }
+  a.count-chip { position: relative; }
+  a.count-chip::after { content: ""; position: absolute; inset: -9px 0; } /* 44 px to the finger, the same size to the eye */
+}
+/* A phone: the header keeps to one row of controls, and Reload shows its drawing alone. Its word is still there to be read out. */
+.snap .btn, .snap button { white-space: nowrap; }
+@media (max-width: 640px) {
+  .snap > button:not(.pill) { font-size: 0; gap: 0; min-width: 44px; justify-content: center; }
+  .snap > button:not(.pill) .ic { width: 18px; height: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { main { transition: none; } }

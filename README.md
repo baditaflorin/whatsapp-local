@@ -512,6 +512,14 @@ comes from the same commands you run in a terminal (`digest`, `inbox`,
 `requests`, `thread`, ...), so the page never disagrees with them, and it reads
 the newest snapshot on every load: run `wa refresh` for a fresher one.
 
+The page shows before it tells: every chat has a face (two letters for a
+person, a drawing for a group, channel or broadcast list), Today's faces carry
+what the chat needs, waiting time is a row of bars, an outreach round is one
+bar, and where a join request stands is four steps. Each drawing has its word
+beside it or as its label, so none of them, and no colour, is the only way to
+read something. The icons are drawn in the page itself; it loads nothing from
+outside.
+
 The header pill says how old the copy is. It is grey while the copy is fresh and
 amber only when it is later than the schedule allows (three intervals, at least
 90 minutes; 12 hours when nothing is scheduled). Then one line under the header

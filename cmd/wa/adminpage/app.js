@@ -50,9 +50,9 @@ function renderPrefs() {
   if (!box) return;
   const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   box.replaceChildren(
-    h('button', { type: 'button', class: 'keysonly', title: 'the keyboard shortcuts (press ?)', on: { click: showKeys } }, 'Keys ?'),
-    h('button', { type: 'button', title: 'light, dark, or follow this Mac', on: { click: () => setPref('theme', next(['auto', 'light', 'dark'], prefs.theme)) } }, 'Theme: ' + prefs.theme),
-    h('button', { type: 'button', title: 'how close the rows sit', on: { click: () => setPref('density', next(['comfortable', 'compact'], prefs.density)) } }, 'Rows: ' + prefs.density));
+    h('button', { type: 'button', class: 'keysonly', title: 'the keyboard shortcuts (press ?)', on: { click: showKeys } }, ic('keyboard'), 'Keys ?'),
+    h('button', { type: 'button', title: 'light, dark, or follow this Mac', on: { click: () => setPref('theme', next(['auto', 'light', 'dark'], prefs.theme)) } }, ic({ auto: 'half', light: 'sun', dark: 'moon' }[prefs.theme]), 'Theme: ' + prefs.theme),
+    h('button', { type: 'button', title: 'how close the rows sit', on: { click: () => setPref('density', next(['comfortable', 'compact'], prefs.density)) } }, ic('rows'), 'Rows: ' + prefs.density));
 }
 applyPrefs();
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -71,11 +71,191 @@ function h(tag, props, ...kids) {
   return e;
 }
 
+// replaceChildren writes a missing piece out as the word "null": this leaves it out.
+const put = (el, ...kids) => el.replaceChildren(...kids.filter((k) => k != null && k !== false));
+
 function svg(tag, attrs, ...kids) {
   const e = document.createElementNS(SVGNS, tag);
   for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
   for (const k of kids) e.append(typeof k === 'string' ? document.createTextNode(k) : k);
   return e;
+}
+
+// ---- the visual language: one set of icons, a face for every chat, and bars for what is a number
+
+// Drawn for this page on a 24 by 24 grid, one stroke, in the colour of the text beside them.
+// A drawing never stands alone for a meaning: there is a word beside it, or a label for it.
+const ICONS = {
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M18.7 5.3l-1.4 1.4 M6.7 17.3l-1.4 1.4',
+  grid: 'M4 4h6.5v6.5H4z M13.5 4H20v6.5h-6.5z M4 13.5h6.5V20H4z M13.5 13.5H20V20h-6.5z',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7.5V12l3 2',
+  person: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M4.5 20c.7-3.8 3.6-5.8 7.5-5.8s6.8 2 7.5 5.8',
+  people: 'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M2.5 19.5c.5-3.2 3-5 6.5-5s6 1.8 6.5 5 M16 5.3a3.2 3.2 0 0 1 0 6.2 M17.5 14.8c2.3.6 3.6 2.2 4 4.7',
+  userPlus: 'M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5 M18.5 8v6 M15.5 11h6',
+  pencil: 'M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z M14 6.5l3.5 3.5',
+  flag: 'M6 21V4 M6 4.5h11.5l-2 4 2 4H6',
+  chat: 'M4 5.5h16v11H10l-4.5 3.5v-3.5H4z',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M15.3 15.3l5.2 5.2',
+  pulse: 'M3 12.5h4L9.5 6 14 18l2.5-5.5H21',
+  check: 'M4.5 12.5L9 17 19.5 6.5',
+  checks: 'M2.5 12.5L7 17 17 7 M12 16.5l.5.5L22 7',
+  reply: 'M9.5 6L4 11.5 9.5 17 M4.5 11.5H13c4.5 0 7 2.5 7 7',
+  at: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M15.5 8.5v5a2.5 2.5 0 0 0 5 0V12a8.5 8.5 0 1 0-3.5 6.9',
+  mail: 'M3.5 6h17v12h-17z M4 6.5l8 6.5 8-6.5',
+  send: 'M20.5 3.5l-17 7 7 3 3 7z M10.5 13.5l10-10',
+  out: 'M13 4.5h6.5V11 M19.5 4.5L11 13 M17.5 13.5v6h-13v-13h6',
+  copy: 'M9 9h11v11H9z M5 15H4V4h11v1',
+  trash: 'M4 7h16 M9.5 7V4.5h5V7 M6 7l1 13h10l1-13 M10 11v5 M14 11v5',
+  reload: 'M19.5 8.5A8 8 0 1 0 20 12 M20 4v5h-5',
+  undo: 'M8.5 5L4 9.5 8.5 14 M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3',
+  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  eyeOff: 'M4 4l16 16 M9.5 6c.8-.3 1.6-.5 2.5-.5 6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.5 M6.5 7.5A16.5 16.5 0 0 0 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1.1 M9.9 10a3 3 0 0 0 4.1 4.2',
+  megaphone: 'M4 10v4h3l9 5V5l-9 5z M7.5 14l1 6H11 M19.5 9.5a3.5 3.5 0 0 1 0 5',
+  broadcast: 'M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z M8 16a5.7 5.7 0 0 1 0-8 M16 8a5.7 5.7 0 0 1 0 8 M5 19a10 10 0 0 1 0-14 M19 5a10 10 0 0 1 0 14',
+  photo: 'M3.5 5h17v14h-17z M8.5 8.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z M4 17l5-5 4 4 3-3 4.5 4.5',
+  video: 'M3 7h12v10H3z M15 10.5L21 7v10l-6-3.5',
+  mic: 'M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3z M5.5 11a6.5 6.5 0 0 0 13 0 M12 17.5V21',
+  file: 'M6 3.5h8l4 4v13H6z M14 3.5v4h4',
+  pin: 'M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11z M12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  idcard: 'M3.5 5.5h17v13h-17z M9 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M6 16c.4-1.5 1.5-2.3 3-2.3s2.6.8 3 2.3 M14.5 10H18 M14.5 13.5H18',
+  smile: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M8.5 14.5c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2 M9 9.5h.01 M15 9.5h.01',
+  poll: 'M5 20v-9 M12 20V4 M19 20v-6',
+  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3.5 12h17 M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
+  warn: 'M12 4L2.8 19.5h18.4z M12 10v4.5 M12 17h.01',
+  fail: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M8.8 8.8l6.4 6.4 M15.2 8.8l-6.4 6.4',
+  ok: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M7.8 12.3l3 3 5.4-6',
+  hourglass: 'M6.5 3.5h11 M6.5 20.5h11 M8 3.5c0 4.5 4 5.5 4 8.5s-4 4-4 8.5 M16 3.5c0 4.5-4 5.5-4 8.5s4 4 4 8.5',
+  spark: 'M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z M18.5 16v4 M16.5 18h4',
+  keyboard: 'M2.5 6.5h19v11h-19z M6 10h.01 M10 10h.01 M14 10h.01 M18 10h.01 M7 14h10',
+  moon: 'M19.5 14.5a8 8 0 0 1-10-10 8 8 0 1 0 10 10z',
+  half: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 3v18 M12 7.5h5.3 M12 12h9 M12 16.5h5.3',
+  rows: 'M4 6h16 M4 12h16 M4 18h16',
+  back: 'M10.5 5.5L4 12l6.5 6.5 M4.5 12H20',
+  down: 'M6 9.5l6 6 6-6',
+  x: 'M6 6l12 12 M18 6L6 18',
+};
+const ic = (name, cls) => svg('svg', { class: 'ic' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, svg('path', { d: ICONS[name] || ICONS.chat }));
+
+// The drawing a button wears, by what it says: the call that makes it names only the words.
+const BUTTON_ICONS = {
+  'Done': 'check', 'Snooze ▾': 'clock', 'Edit': 'pencil', 'Drop': 'trash', 'Undo': 'undo', 'Dismiss': 'x', 'Try again': 'reload', 'Re-check': 'reload',
+  'Open next draft': 'send', 'Accept as a draft': 'check', 'Save': 'check', 'Cancel': 'x', 'Close': 'x', 'Show more': 'down', '← All chats': 'back',
+};
+function face(label, icon) {
+  const art = icon || BUTTON_ICONS[label] || (/^Show \d+ more$/.test(label) ? 'down' : null);
+  return [art ? ic(art) : null, label === '← All chats' ? 'All chats' : label];
+}
+const setFace = (b, label, icon) => b.replaceChildren(...face(label, icon).filter(Boolean));
+
+// A face for every chat: two letters on a tint for a person (the tint only tells
+// rows apart), a drawing for what is not a person.
+const CHAT_ICON = { group: 'people', channel: 'megaphone', broadcast: 'broadcast' };
+const kindOf = (jid) => (/@g\.us$/.test(jid || '') ? 'group' : /@newsletter$/.test(jid || '') ? 'channel' : /@broadcast$/.test(jid || '') ? 'broadcast' : 'person');
+function initials(name) {
+  const words = String(name || '').split(/\s+/).map((w) => [...w.replace(/[^\p{L}\p{N}]/gu, '')]).filter((w) => w.length);
+  if (!words.length || !/\p{L}/u.test(String(name))) return ''; // a bare number has no letters to show
+  return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
+}
+function tint(s) {
+  let n = 0;
+  for (const c of String(s || '')) n = (n * 31 + c.codePointAt(0)) % 9973;
+  return 'av-' + 'abcdef'[n % 6];
+}
+function avatar(name, kind, mark) {
+  const art = CHAT_ICON[kind];
+  return h('span', { class: 'av ' + (art ? 'av-g' : tint(name)) },
+    art ? h('span', { class: 'av-art', role: 'img', 'aria-label': kind, title: kind }, ic(art)) : h('span', { 'aria-hidden': 'true' }, initials(name) || ic('person')),
+    mark || null);
+}
+
+// What a chat needs, as a drawing: on a face on Today, and counted under the headline.
+const KINDS = {
+  answered: ['checks', 'answered you', 'answered you'], snooze: ['clock', 'snooze ended', 'snoozes ended'], reply: ['reply', 'to reply to', 'to reply to'],
+  join: ['userPlus', 'to let in', 'to let in'], draft: ['pencil', 'draft', 'drafts'], promise: ['flag', 'promise', 'promises'], follow: ['hourglass', 'not answering', 'not answering'],
+};
+function badge(kind) {
+  const k = KINDS[kind];
+  return k ? h('span', { class: 'badge k-' + kind, role: 'img', 'aria-label': kind, title: k[1] }, ic(k[0])) : null;
+}
+
+// Why a chat is listed, as a drawing and as few words as say it. A screen reader
+// and the hover hear the whole sentence; one this page does not know is shown as it is.
+const REASONS = [
+  [/^wrote last$/, 'reply', 'wrote last'], [/^replied to you$/, 'reply', 'replied'], [/^mentioned you$/, 'at', 'mentioned you'], [/^marked unread$/, 'mail', 'unread'],
+  [/^answered your request to join (.+)$/, 'checks', '$1'], [/^asked to join (.+?)(, (new|asked|drafted|answered|draft opened))?$/, 'userPlus', '$1'],
+  [/^snooze ended$/, 'clock', 'snooze ended'], [/^draft #(\d+) waits( to be opened)?$/, 'pencil', 'draft #$1'], [/^draft #(\d+) opened, not seen sent$/, 'send', 'draft #$1 not sent'],
+  [/^draft #(\d+) .+$/, 'pencil', 'draft #$1'], [/^you promised$/, 'flag', 'you promised'], [/^no answer to your last message$/, 'hourglass', 'no answer'], [/^suggested reply$/, 'spark', 'suggestion'],
+];
+function reason(why) {
+  const r = REASONS.find(([re]) => re.test(why));
+  if (!r) return h('span', { class: 'why' }, why);
+  return h('span', { class: 'why', title: why }, ic(r[1]), h('span', { 'aria-hidden': 'true' }, why.replace(r[0], r[2])), h('span', { class: 'sr' }, why));
+}
+
+// A line from wa may begin with what was sent ("[photo] ..."): that is shown as a
+// drawing, and said in words to a screen reader.
+const MEDIA_ICON = { photo: 'photo', video: 'video', 'voice message': 'mic', contact: 'idcard', location: 'pin', file: 'file', document: 'file', sticker: 'smile', poll: 'poll', media: 'file', link: 'globe' };
+function rich(text) {
+  const m = /^\[(photo|video|voice message|contact|location|file|document|sticker|poll|media|link|message with no text|message type \d+, no text)\] ?/.exec(text);
+  if (!m) return text;
+  const word = /no text/.test(m[1]) ? 'message with no text' : m[1], rest = String(text).slice(m[0].length);
+  return [h('span', { class: 'media', title: word }, ic(MEDIA_ICON[word] || 'chat'), rest ? h('span', { class: 'sr' }, word + ': ') : null), rest || word];
+}
+
+// How long something has waited, as bars: one for today, four for over a week.
+// Over 2 days, where the overview starts to count it, they are amber.
+const ageSteps = (days) => (days < 1 ? 1 : days <= 2 ? 2 : days <= 7 ? 3 : 4);
+const daysOld = (iso) => Math.floor((Date.now() - new Date(iso).getTime()) / 86400e3);
+function meter(days) {
+  const n = ageSteps(days);
+  return svg('svg', { class: 'meter' + (days > 2 ? ' late' : ''), viewBox: '0 0 19 12', 'aria-hidden': 'true' },
+    ...[0, 1, 2, 3].map((i) => svg('rect', { class: i < n ? 'on' : '', x: i * 5, y: 9 - i * 3, width: 3.5, height: 3 + i * 3, rx: 1 })));
+}
+const aged = (iso, words) => (iso ? h('span', { class: 'aged' }, meter(daysOld(iso)), words) : words);
+const agedDays = (days) => h('span', { class: 'aged' }, meter(days), daysSince(days));
+// The same, to compare people: a bar as long as their share of the longest wait.
+function daysBar(days, max) {
+  return h('span', { class: 'aged' },
+    svg('svg', { class: 'hbar' + (days > 2 ? ' late' : ''), viewBox: '0 0 100 8', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+      svg('rect', { class: 'rest', x: 0, y: 0, width: 100, height: 8, rx: 3 }), svg('rect', { class: 'on', x: 0, y: 0, width: Math.max(4, Math.round(100 * days / Math.max(1, max))), height: 8, rx: 3 })),
+    daysSince(days));
+}
+
+// One block for each draft of the list, filled when it has been opened.
+function steps(list) {
+  const done = list.filter((d) => d.status !== 'draft').length, label = done + ' of ' + list.length + ' drafts opened';
+  if (list.length > 40) return h('progress', { value: String(done), max: String(list.length), 'aria-label': label });
+  return h('span', { class: 'steps', role: 'img', 'aria-label': label }, list.map((d, i) => h('i', { class: i < done ? 'on' : '' })));
+}
+
+// An outreach round as one bar: everybody in it is in exactly one part.
+const PARTS = [['answered', 'answered', 'checks'], ['waiting', 'sent, waiting', 'send'], ['quiet', 'no answer in 3 days', 'hourglass'],
+  ['opened', 'opened, not sent', 'out'], ['todo', 'to open', 'pencil'], ['dropped', 'dropped', 'trash']];
+function rounds(list) {
+  if (!list.length) return empty('No outreach rounds.', 'send');
+  return h('div', null, list.map((c) => {
+    const n = { answered: c.answered || 0, quiet: c.no_answer_3d || 0, opened: c.opened || 0, todo: c.to_open || 0, dropped: c.dropped || 0 };
+    n.waiting = Math.max(0, (c.people || 0) - n.answered - n.quiet - n.opened - n.todo - n.dropped);
+    const total = Math.max(1, c.people || 0);
+    let x = 0;
+    const bar = svg('svg', { class: 'stack-bar', viewBox: '0 0 100 10', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+      ...PARTS.map(([k]) => { const w = 100 * n[k] / total, r = svg('rect', { class: 'p-' + k, x, y: 0, width: w, height: 10 }); x += w; return r; }));
+    return h('div', { class: 'round' },
+      h('div', { class: 'round-top' }, h('strong', null, c.name), h('span', { class: 'hint people' }, ic('people'), num(c.people), h('span', { class: 'sr' }, ' people')), c.created ? h('span', { class: 'hint' }, when(c.created)) : null),
+      bar,
+      h('div', { class: 'parts' }, PARTS.filter(([k]) => n[k]).map(([k, label, icon]) => h('span', { class: 'part p-' + k }, ic(icon), h('b', null, num(n[k])), label))));
+  }));
+}
+
+// Where someone who asked to join stands, as four steps.
+const STEPS = ['new', 'drafted', 'asked', 'answered'];
+function track(state) {
+  const at = STEPS.indexOf(state);
+  if (at < 0) return tag(state, state);
+  return h('span', { class: 'track s-' + state, title: 'step ' + (at + 1) + ' of 4: new, drafted, asked, answered' },
+    svg('svg', { viewBox: '0 0 58 10', 'aria-hidden': 'true' }, svg('line', { x1: 5, y1: 5, x2: 53, y2: 5 }), svg('line', { class: 'on', x1: 5, y1: 5, x2: 5 + 16 * at, y2: 5 }),
+      ...STEPS.map((s, i) => svg('circle', { class: i <= at ? 'on' : '', cx: 5 + 16 * i, cy: 5, r: 4 }))),
+    h('span', null, state));
 }
 
 async function api(name, params) {
@@ -110,12 +290,13 @@ function refreshBadges() {
   }
 }
 
+const TAB_ICONS = { today: 'sun', overview: 'grid', waiting: 'clock', requests: 'userPlus', drafts: 'pencil', promises: 'flag', chats: 'chat', search: 'search', health: 'pulse' };
 let navName = '', navShown = '';
 function renderNav() {
   const nav = document.getElementById('nav'), x = nav.scrollLeft;
   nav.replaceChildren(...TABS.map(([href, label]) => {
     const key = href.slice(2), n = badges[key], on = key === navName;
-    return h('a', { href, class: on ? 'on' : '', 'aria-current': on ? 'page' : false }, label,
+    return h('a', { href, class: on ? 'on' : '', 'aria-current': on ? 'page' : false }, ic(TAB_ICONS[key]), label,
       n > 0 ? h('span', { class: 'count', title: n + ' ' + (key === 'today' ? 'need you' : key === 'drafts' ? 'to open' : 'waiting') }, String(n)) : null);
   }));
   nav.scrollLeft = x;
@@ -204,9 +385,10 @@ function said(m) {
   if (m.caption) return '[' + (MEDIA[m.type] || 'media') + '] ' + m.caption;
   return '[' + (MEDIA[m.type] || 'message with no text') + ']';
 }
-// A person is the usual case: only a group, a channel or a broadcast is marked.
-const named = (name, kind) => [name, kind && kind !== 'person' ? [' ', tag(kind)] : null];
-const draftTag = (d) => tag('draft #' + d.id + (d.status === 'draft' ? ' waits' : ' ' + d.status));
+// A chat in a list: its face and its name.
+const named = (name, kind) => h('span', { class: 'person' }, avatar(name, kind), h('span', null, name));
+const STATUS_ICON = { draft: 'pencil', opened: 'out', sent: 'check', replied: 'checks', dropped: 'trash' };
+const draftTag = (d) => tag('draft #' + d.id + (d.status === 'draft' ? ' waits' : ' ' + d.status), '', STATUS_ICON[d.status]);
 // The one place a WhatsApp send link is made. The phone is digits only. The text,
 // when there is one, is the person's own saved draft text and nothing else:
 // never a message, a join request line, a link somebody sent or any other
@@ -229,7 +411,7 @@ function waUrl(phone, draft) {
 function chatLink(phone, cls) {
   const url = waUrl(phone, null);
   if (!url) return null;
-  const a = h('a', { href: url, class: cls || 'btn quiet', title: 'opens the chat in WhatsApp; nothing is typed or sent' }, 'Open chat');
+  const a = h('a', { href: url, class: cls || 'btn quiet', title: 'opens the chat in WhatsApp; nothing is typed or sent' }, ic('out'), 'Open chat');
   a.addEventListener('click', (e) => { e.preventDefault(); openChat(url, phone); });
   return a;
 }
@@ -238,16 +420,16 @@ const openThread = (jid) => { location.hash = '#/chats/' + encodeURIComponent(ji
 function card(title, hint, ...body) {
   return h('section', { class: 'card' }, h('h2', null, title, hint ? h('small', null, hint) : null), ...body);
 }
-const empty = (t) => h('p', { class: 'empty' }, t);
-const tag = (t, cls) => h('span', { class: 'tag ' + (cls || '') }, t);
+const empty = (t, icon) => h('p', { class: 'empty' }, icon ? ic(icon, 'big') : null, t);
+const tag = (t, cls, icon) => h('span', { class: 'tag ' + (cls || '') }, icon ? ic(icon) : null, t);
 // What the host of a link is (from wa, by host only): text after the link, never a link.
-const linkTag = (k) => k && k.label ? tag(k.label, k.kind === 'unusual' ? 'fail' : k.kind === 'social' ? 'warn' : '') : null;
+const linkTag = (k) => k && k.label ? tag(k.label, k.kind === 'unusual' ? 'fail' : k.kind === 'social' ? 'warn' : '', k.kind === 'unusual' ? 'warn' : k.kind === 'social' ? 'people' : 'globe') : null;
 
 // head: [[label, class?]...]; rows: [{cells: [...], click?}...]. A long list given a limit
 // starts with that many rows and a "Show N more" button below it.
 const LIST_START = 10, QUEUE_START = 7;
 function table(head, rows, limit, none) {
-  if (!rows.length) return empty(none || 'Nothing here.');
+  if (!rows.length) return empty(none || 'Nothing here.', /matches/.test(none || '') ? 'search' : 'ok');
   // A row that opens something is reachable with Tab and opens with Enter or Space,
   // unless the key came from a button or link inside it.
   const keys = (fn) => (e) => {
@@ -270,8 +452,9 @@ function table(head, rows, limit, none) {
   return wrap;
 }
 
+const TILE_ICONS = { 'waiting for you': 'clock', 'not answering you': 'hourglass', 'unread chats': 'mail', 'join requests': 'userPlus', 'drafts to open': 'pencil', 'open promises': 'flag' };
 function tile(label, value, hint, href, hot) {
-  const body = [h('div', { class: 'n' }, value), h('div', { class: 'l' }, label + (hint ? ' · ' + hint : ''))];
+  const body = [h('div', { class: 'n' }, TILE_ICONS[label] ? ic(TILE_ICONS[label]) : null, value), h('div', { class: 'l' }, label + (hint ? ' · ' + hint : ''))];
   return href ? h('a', { class: 'tile' + (hot ? ' hot' : ''), href }, body) : h('div', { class: 'tile' + (hot ? ' hot' : '') }, body);
 }
 
@@ -339,7 +522,7 @@ function sectionFailed(title, e, shape) {
 // A row of choices: the one picked is pressed. pick(value) is called on a click.
 function chips(label, options, current, pick) {
   return h('div', { class: 'chips', role: 'group', 'aria-label': label },
-    h('span', { class: 'hint' }, label),
+    h('span', { class: 'hint' }, ic({ 'Who wrote it': 'person', 'How far back': 'clock', 'Round': 'send', 'Kind': 'people' }[label]), ' ' + label),
     options.map(([v, l]) => h('button', { type: 'button', class: 'chip' + (v === current ? ' on' : ''), 'aria-pressed': String(v === current), on: { click: () => pick(v) } }, l)));
 }
 
@@ -360,7 +543,7 @@ function overview() {
   const rows = (s, suffix) => ((s || []).find((t) => t.name.endsWith('.' + suffix)) || {}).rows;
   const T = (title, call, build) => later(call, build, title, 'tile');
   const state = later(today, (t) => h('div', { class: 'todayhead' }, h('div', { class: 'big' },
-    t.need ? h('a', { href: '#/today' }, t.need + (t.need === 1 ? ' chat needs' : ' chats need') + ' you') : 'Nothing needed you in this copy')), 'What needs you');
+    ic(t.need ? 'sun' : 'ok', 'big'), t.need ? h('a', { href: '#/today' }, t.need + (t.need === 1 ? ' chat needs' : ' chats need') + ' you') : 'Nothing needed you in this copy')), 'What needs you');
   const tiles = h('div', { class: 'tiles' },
     T('waiting for you', digest, (d) => tile('waiting for you', num(d.waiting), d.waiting_over_2_days ? d.waiting_over_2_days + ' over 2 days' : '', '#/waiting', d.waiting_over_2_days > 0)),
     T('not answering you', digest, (d) => tile('not answering you', num(d.not_answering), '', '#/waiting')),
@@ -369,32 +552,33 @@ function overview() {
     T('drafts to open', digest, (d) => tile('drafts to open', num(d.drafts_to_open), d.drafts_opened_not_seen_sent ? d.drafts_opened_not_seen_sent + ' opened' : '', '#/drafts')),
     T('open promises', digest, (d) => tile('open promises', num(d.open_promises), '', '#/promises')));
   return [state, tiles,
-    later(daily, (d) => card('Messages per day', 'last 30 days, group events and calls left out', chart(d.days || [])), 'Messages per day', 'tall'),
+    later(daily, (d) => card('Messages per day', 'last 30 days', chart(d.days || [])), 'Messages per day', 'tall'),
     later(schema, (s) => h('p', { class: 'hint totals' }, num(rows(s, 'ZWAMESSAGE')) + ' messages in ' + num(rows(s, 'ZWACHATSESSION')) + ' chats on this Mac.'), 'Totals'),
     h('div', { class: 'grid' },
-      later(digest, (d) => card('Waiting the longest', 'people who wrote last',
-        table([['Who'], ['Why'], ['Waiting', 'num']], (d.longest_waiting || []).map((a) => ({ cells: [named(a.name, a.kind), (a.why || []).join(', '), daysSince(a.days)] })), 0, 'Nobody is waiting.')), 'Waiting the longest'),
+      later(digest, (d) => {
+        const list = d.longest_waiting || [], max = Math.max(1, ...list.map((a) => a.days));
+        return card('Waiting the longest', '',
+          table([['Who'], ['Why'], ['Waiting', 'num']], list.map((a) => ({ cells: [named(a.name, a.kind), (a.why || []).map(reason), daysBar(a.days, max)] })), 0, 'Nobody is waiting.'));
+      }, 'Waiting the longest'),
       later(reqs, (rq) => card('People waiting to be let in', rq.total ? rq.total + ' in all' : '',
-        table([['Who'], ['Group'], ['State'], ['Waiting', 'num']], (rq.requests || []).slice(0, 6).map((r) => ({ cells: [r.name || r.phone || r.jid, r.group, tag(r.state, r.state), daysSince(r.days_waiting)] })), 0, 'Nobody is waiting to be let in.')), 'People waiting to be let in'),
-      later(digest, (d) => card('Outreach', 'one row per round',
-        table([['Round'], ['People', 'num'], ['To open', 'num'], ['Opened', 'num'], ['Sent', 'num'], ['Answered', 'num'], ['No answer 3d', 'num']],
-          (d.campaigns || []).map((c) => ({ cells: [c.name, num(c.people), num(c.to_open), num(c.opened), num(c.sent), num(c.answered), num(c.no_answer_3d)] })), 0, 'No outreach rounds.')), 'Outreach'),
-      later(digest, (d) => card('Snoozes ending soon', '', table([['Who'], ['Back at']], (d.snoozes_ending || []).map((s) => ({ cells: [s.name, stamp(s.at)] })), 0, 'No snoozes ending soon.')), 'Snoozes ending soon'))];
+        table([['Who'], ['Group'], ['State'], ['Waiting', 'num']], (rq.requests || []).slice(0, 6).map((r) => ({ cells: [named(r.name || r.phone || r.jid, 'person'), r.group, track(r.state), agedDays(r.days_waiting)] })), 0, 'Nobody is waiting to be let in.')), 'People waiting to be let in'),
+      later(digest, (d) => card('Outreach', '', rounds(d.campaigns || [])), 'Outreach'),
+      later(digest, (d) => card('Snoozes ending soon', '', table([['Who'], ['Back at']], (d.snoozes_ending || []).map((s) => ({ cells: [named(s.name, 'person'), [ic('clock'), ' ' + stamp(s.at)]] })), 0, 'No snoozes ending soon.')), 'Snoozes ending soon'))];
 }
 
 function waiting() {
   const go = (c) => () => openThread(c.jid);
   return [
-    later(api('inbox'), (inbox) => card('Waiting for your reply', 'conversations where the next move is yours; click one to read it',
+    later(api('inbox'), (inbox) => card('Waiting for your reply', 'your move',
       table([['Who'], ['Why'], ['Their last message'], ['Ago', 'num'], ['Draft']], (inbox || []).map((a) => ({
         click: go(a.chat),
-        cells: [named(a.chat.name || a.chat.jid, a.chat.kind), (a.why || []).map((w) => tag(w)), clip(said(a.last_message), 110), when(a.last_message.time),
+        cells: [named(a.chat.name || a.chat.jid, a.chat.kind), (a.why || []).map(reason), rich(clip(said(a.last_message), 110)), aged(a.last_message.time, when(a.last_message.time)),
           a.draft ? draftTag(a.draft) : ''],
       })), LIST_START, 'Nobody is waiting for your reply.')), 'Waiting for your reply'),
     later(api('followup'), (follow) => card('You wrote last', 'no answer yet',
-      table([['Who'], ['Your last message'], ['Ago', 'num']], (follow || []).map((w) => ({ click: go(w.chat), cells: [w.chat.name || w.chat.jid, clip(said(w.last_message), 110), when(w.last_message.time)] })), LIST_START, 'Everyone you wrote to has answered.')), 'You wrote last'),
-    later(api('unread'), (unread) => card('Unread', 'unread or marked unread',
-      table([['Chat'], ['Unread', 'num'], ['Preview'], ['Ago', 'num']], (unread || []).map((c) => ({ click: go(c), cells: [named(c.name || c.jid, c.kind), c.unread < 0 ? 'marked' : num(c.unread), clip(c.last_text, 90), when(c.last_message)] })), LIST_START, 'Nothing unread.')), 'Unread')];
+      table([['Who'], ['Your last message'], ['Ago', 'num']], (follow || []).map((w) => ({ click: go(w.chat), cells: [named(w.chat.name || w.chat.jid, w.chat.kind), rich(clip(said(w.last_message), 110)), aged(w.last_message.time, when(w.last_message.time))] })), LIST_START, 'Everyone you wrote to has answered.')), 'You wrote last'),
+    later(api('unread'), (unread) => card('Unread', '',
+      table([['Chat'], ['Unread', 'num'], ['Preview'], ['Ago', 'num']], (unread || []).map((c) => ({ click: go(c), cells: [named(c.name || c.jid, c.kind), [ic('mail'), ' ' + (c.unread < 0 ? 'marked' : num(c.unread))], rich(clip(c.last_text, 90)), aged(c.last_message, when(c.last_message))] })), LIST_START, 'Nothing unread.')), 'Unread')];
 }
 
 function requests() {
@@ -419,8 +603,8 @@ function requests() {
           // A draft of the person's own, if one still waits: its text is the link's text.
           const d = q.draft ? byID.get(q.draft) : null;
           rows.push({
-            cells: [h('span', { class: 'who' }, q.name || q.phone || q.jid), tag(q.state, q.state), daysSince(q.days_waiting), ...(again ? [q.asked > 1 ? q.asked + '×' : ''] : []),
-              q.they_wrote ? when(q.they_wrote) : '', h('div', null, (q.links || []).map((l, i) => h('div', null, h('div', { class: 'clip' }, l), linkTag((q.link_kinds || [])[i])))),
+            cells: [h('span', { class: 'who' }, named(q.name || q.phone || q.jid, 'person')), track(q.state), agedDays(q.days_waiting), ...(again ? [q.asked > 1 ? q.asked + '×' : ''] : []),
+              q.they_wrote ? aged(q.they_wrote, when(q.they_wrote)) : '', h('div', null, (q.links || []).map((l, i) => h('div', null, h('div', { class: 'clip' }, l), linkTag((q.link_kinds || [])[i])))),
               h('div', null, d ? draftView(d, d.phone, d.group, 140) : chatLink(q.phone), chatActs(q.jid))],
           });
         }
@@ -452,23 +636,21 @@ function drafts() {
         const phone = next && next.phone, draft = next;
         const nextUrl = next ? waUrl(phone, draft) : null;
         const done = list.length - toOpen.length;
-        body.replaceChildren(
+        put(body,
           camps.length > 1 ? chips('Round', [['', 'All']].concat(camps.map((c) => [c, c])), st.camp, (v) => { st.camp = v; draw(); }) : null,
           !list.length ? null : h('div', { class: 'progress' },
-            h('progress', { value: String(done), max: String(Math.max(list.length, 1)), 'aria-label': 'drafts opened' }),
+            steps(list),
             h('span', null, done + ' of ' + list.length + ' opened' + (toOpen.length ? ' · ' + toOpen.length + ' to open' : '')),
             nextUrl ? button('Open next draft', () => openDraft(nextUrl, draft).then(() => route(true)), 'primary') : null,
             !nextUrl && toOpen.length ? h('span', { class: 'hint' }, 'The next one has no number to link: open it from its row.') : null),
           table([['#'], ['To'], ...(camps.length ? [['Round']] : []), ['Draft'], ['Made', 'num']],
-            list.map((d) => ({ cells: ['#' + d.id, [d.chat || d.chat_jid, d.status === 'draft' ? null : [' ', tag(d.status, d.status === 'sent' || d.status === 'replied' ? 'ok' : '')]],
+            list.map((d) => ({ cells: ['#' + d.id, [named(d.chat || d.chat_jid, d.group ? 'group' : 'person'), d.status === 'draft' ? null : [' ', tag(d.status, d.status === 'sent' || d.status === 'replied' ? 'ok' : '', STATUS_ICON[d.status])]],
               ...(camps.length ? [d.campaign || ''] : []), draftView(d, d.phone, d.group, 140), when(d.created)] })), LIST_START, 'No drafts waiting.'));
       }
       draw();
-      return card('Drafts', 'not sent yet; Open in WhatsApp types one into its chat and you press Send', body);
+      return card('Drafts', 'you press Send', body);
     }, 'Drafts'),
-    later(api('campaigns'), (camps) => card('Outreach rounds', '',
-      table([['Round'], ['People', 'num'], ['To open', 'num'], ['Opened', 'num'], ['Sent', 'num'], ['Other words', 'num'], ['Answered', 'num'], ['No answer 3d', 'num'], ['Started', 'num']],
-        (camps || []).map((c) => ({ cells: [c.name, num(c.people), num(c.to_open), num(c.opened), num(c.sent), num(c.other_words), num(c.answered), num(c.no_answer_3d), when(c.created)] })), 0, 'No outreach rounds.')), 'Outreach rounds')];
+    later(api('campaigns'), (camps) => card('Outreach rounds', '', rounds(camps || [])), 'Outreach rounds')];
 }
 
 function threadView(t) {
@@ -477,9 +659,9 @@ function threadView(t) {
   for (const m of t.messages || []) {
     if (m.time && dayKey(m.time) !== day) { day = dayKey(m.time); box.append(h('div', { class: 'day' }, dayName(m.time))); }
     box.append(h('div', { class: 'msg' + (m.from_me ? ' me' : '') },
-      !m.from_me && t.chat.kind === 'group' ? h('span', { class: 'who' }, m.sender) : null,
-      m.quote ? h('div', { class: 'quote' }, (m.quote.sender || '') + ': ' + clip(said(m.quote), 120)) : null,
-      said(m), h('span', { class: 'who', title: stamp(m.time) }, clock(m.time))));
+      !m.from_me && t.chat.kind === 'group' ? h('span', { class: 'who' }, avatar(m.sender, 'person'), m.sender) : null,
+      m.quote ? h('div', { class: 'quote' }, (m.quote.sender || '') + ': ', rich(clip(said(m.quote), 120))) : null,
+      rich(said(m)), h('span', { class: 'who', title: stamp(m.time) }, clock(m.time))));
   }
   setTimeout(() => { box.scrollTop = box.scrollHeight; }, 0);
   return box;
@@ -491,14 +673,14 @@ function chats(jid) {
   const sort = h('select', { 'aria-label': 'sort the chats' }, [['last', 'Newest first'], ['messages', 'Most messages'], ['name', 'Name']].map(([v, l]) => h('option', { value: v }, l)));
   const filters = h('div', null);
   const list = h('div', null, empty('Reading…'));
-  const pane = h('div', null, jid ? null : card('Chat', '', empty('Pick a chat to read its last messages.')));
+  const pane = h('div', null, jid ? null : card('Chat', '', empty('Pick a chat to read its last messages.', 'chat')));
   const key = { last: (a, b) => new Date(b.last_message) - new Date(a.last_message), messages: (a, b) => b.messages - a.messages, name: (a, b) => String(a.name || a.jid).localeCompare(String(b.name || b.jid)) };
   function drawList() {
     const rows = [...st.rows].sort(key[sort.value]);
     const more = st.rows.length >= st.limit && st.limit < 200 ? button('Show more', () => { st.limit = 200; fill(); })
       : st.rows.length >= 200 ? h('div', { class: 'hint' }, 'The newest 200 are shown: search by name to find others.') : null;
-    list.replaceChildren(table([['Chat'], ['Messages', 'num'], ['Last', 'num']],
-      rows.map((c) => ({ click: () => openThread(c.jid), sel: c.jid === jid, cells: [named(c.name || c.jid, c.kind), num(c.messages), when(c.last_message)] })), 0, 'No chat matches.'), more);
+    put(list, table([['Chat'], ['Messages', 'num'], ['Last', 'num']],
+      rows.map((c) => ({ click: () => openThread(c.jid), sel: c.jid === jid, cells: [named(c.name || c.jid, c.kind), num(c.messages), aged(c.last_message, when(c.last_message))] })), 0, 'No chat matches.'), more);
   }
   function drawFilters() {
     filters.replaceChildren(chips('Kind', [['', 'All'], ['person', 'People'], ['group', 'Groups'], ['channel', 'Channels'], ['broadcast', 'Broadcasts']], st.kind, (v) => { st.kind = v; drawFilters(); fill(); }));
@@ -515,28 +697,28 @@ function chats(jid) {
   sort.addEventListener('change', drawList);
   query.addEventListener('keydown', (e) => { if (e.key === 'Enter') fill(); });
   if (jid) {
-    const back = () => h('a', { class: 'btn quiet back', href: '#/chats' }, '← All chats');
+    const back = () => h('a', { class: 'btn quiet back', href: '#/chats' }, face('← All chats'));
     pane.replaceChildren(card('Chat', '', h('div', { class: 'hint' }, 'Reading…')));
     api('thread', { chat: jid, limit: '80' }).then(
-      (t) => pane.replaceChildren(back(), card(t.chat.name || t.chat.jid, t.chat.kind + ' · last ' + (t.messages || []).length + ' messages · plain text, written by others', threadView(t))),
+      (t) => pane.replaceChildren(back(), card([avatar(t.chat.name || t.chat.jid, t.chat.kind), t.chat.name || t.chat.jid], 'last ' + (t.messages || []).length + ' · written by others', threadView(t))),
       (e) => pane.replaceChildren(back(), h('div', { class: 'note bad' }, 'Could not read the chat: ' + e.message)));
   }
   drawFilters();
   fill();
   // On a narrow screen an open chat is the whole page, with a way back to the list.
-  return [h('div', { class: 'picker' + (jid ? ' open' : '') }, h('div', { class: 'bar' }, query, h('button', { on: { click: fill } }, 'Find'), sort), filters),
-    h('div', { class: 'split' + (jid ? ' open' : '') }, card('Chats', 'click one to read it', list), pane)];
+  return [h('div', { class: 'picker' + (jid ? ' open' : '') }, h('div', { class: 'bar' }, query, h('button', { on: { click: fill } }, ic('search'), 'Find'), sort), filters),
+    h('div', { class: 'split' + (jid ? ' open' : '') }, card('Chats', '', list), pane)];
 }
 
 function copyButton(label, text) {
-  const b = h('button', { type: 'button', class: 'quiet' }, label);
+  const b = h('button', { type: 'button', class: 'quiet' }, face(label, 'copy'));
   b.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Copy failed'; }
-    setTimeout(() => { b.textContent = label; }, 1500);
+    try { await navigator.clipboard.writeText(text); setFace(b, 'Copied', 'check'); } catch (e) { setFace(b, 'Copy failed', 'fail'); }
+    setTimeout(() => setFace(b, label, 'copy'), 1500);
   });
   return b;
 }
-const button = (label, fn, cls) => h('button', cls ? { type: 'button', class: cls, on: { click: fn } } : { type: 'button', on: { click: fn } }, label);
+const button = (label, fn, cls) => h('button', cls ? { type: 'button', class: cls, on: { click: fn } } : { type: 'button', on: { click: fn } }, face(label));
 
 // What the last action said, and Undo for a done mark. Errors are the command's own words.
 let flashTimer = null;
@@ -613,7 +795,7 @@ async function openChat(url, phone) {
 function draftLink(draft, phone) {
   const url = waUrl(phone, draft);
   if (!url) return null;
-  const a = h('a', { class: 'btn', href: url, title: 'opens the chat in WhatsApp with this draft typed in; you read it and press Send' }, 'Open in WhatsApp');
+  const a = h('a', { class: 'btn', href: url, title: 'opens the chat in WhatsApp with this draft typed in; you read it and press Send' }, ic('send'), 'Open in WhatsApp');
   a.addEventListener('click', (e) => { e.preventDefault(); openDraft(url, draft); });
   return a;
 }
@@ -626,8 +808,8 @@ function noLinkWhy(draft, phone, group) {
 function dropButton(draft) {
   const b = button('Drop', () => {
     if (b.dataset.armed !== '1') {
-      b.dataset.armed = '1'; b.textContent = 'Drop it?';
-      setTimeout(() => { b.dataset.armed = ''; b.textContent = 'Drop'; }, 4000);
+      b.dataset.armed = '1'; setFace(b, 'Drop it?', 'trash');
+      setTimeout(() => { b.dataset.armed = ''; setFace(b, 'Drop', 'trash'); }, 4000);
       return;
     }
     change('draft_drop', { id: draft.id });
@@ -719,8 +901,8 @@ function today() {
 function todayView(t) {
   const rows = t.rows || [];
   const list = h('div', { class: 'queue' });
-  const detail = h('div', null, card('Pick a chat', '', h('p', { class: 'empty keysonly' }, 'j and k move, o opens the chat in WhatsApp (with the draft typed in, if one waits; nothing is sent), d marks it done. ? lists every key.')));
-  const split = h('div', { class: 'split' }, card('Queue', h('span', { class: 'keysonly' }, 'j / k to move · o to open · ? for keys'), list), detail);
+  const detail = h('div', null, card('Pick a chat', '', h('p', { class: 'empty keysonly' }, ic('keyboard', 'big'), 'j k move · o opens · d done · ? all keys')));
+  const split = h('div', { class: 'split' }, card('Queue', h('span', { class: 'keysonly' }, ic('keyboard'), ' j k o ?'), list), detail);
   const narrow = () => window.matchMedia('(max-width: 900px)').matches;
   // A narrow screen shows the list or the chat, never one under the other.
   const back = () => {
@@ -740,9 +922,11 @@ function todayView(t) {
       const draftSaid = (r.why || []).some((w) => /draft #\d/.test(w));
       const facts = [...(r.why || []), r.draft && !draftSaid ? 'draft #' + r.draft.id + (r.draft.status === 'draft' ? ' waits' : ' ' + r.draft.status) : null, r.suggestion ? 'suggested reply' : null].filter(Boolean);
       return h('div', { class: 'qrow' + (i === cur ? ' sel' : ''), tabindex: '0', role: 'button', on: { click: () => show(i, true), keydown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(i, true); } } } },
-        h('div', { class: 'qtop' }, h('strong', null, r.chat || r.jid), r.group ? tag('group') : null, tag(r.kind, r.kind), h('span', { class: 'when' }, daysSince(r.days))),
-        r.text ? h('div', { class: 'qtext' }, clip(r.text, 150)) : null,
-        facts.length ? h('div', { class: 'qfacts' }, facts.join(' · ')) : null);
+        avatar(r.chat || r.jid, r.group ? 'group' : 'person', badge(r.kind)),
+        h('div', { class: 'qbody' },
+          h('div', { class: 'qtop' }, h('strong', null, r.chat || r.jid), h('span', { class: 'when' }, agedDays(r.days))),
+          r.text ? h('div', { class: 'qtext' }, rich(clip(r.text, 150))) : null,
+          facts.length ? h('div', { class: 'qfacts' }, facts.map(reason)) : null));
     });
     if (rows.length > visible) els.push(button('Show ' + (rows.length - visible) + ' more', () => { visible = rows.length; paint(); }, 'more'));
     list.replaceChildren(...els);
@@ -760,19 +944,20 @@ function todayView(t) {
       chatActs(r.jid),
       copyButton('Copy name', r.chat || r.jid),
       plain || r.draft ? null : h('span', { class: 'hint' }, privateView ? 'Hidden in the private view: switch it off to open chats in WhatsApp.' : 'A group has no link of its own: open WhatsApp and search for this name.'));
+    const title = () => [avatar(r.chat || r.jid, r.group ? 'group' : 'person', badge(r.kind)), r.chat || r.jid], why = () => (r.why || []).map(reason);
     const extra = [];
     // The draft is the person's own text; r.text, the line that asks, is not.
     if (r.draft) extra.push(h('div', { class: 'draftbox' }, h('div', { class: 'hint' }, 'Draft #' + r.draft.id + ' (' + r.draft.status + (r.draft.campaign ? ', ' + r.draft.campaign : '') + ')'),
       draftView(r.draft, r.phone, r.group, 0)));
     if (r.suggestion) extra.push(suggestionBox(r.suggestion));
     if ((r.links || []).length) extra.push(h('div', { class: 'draftbox' }, h('div', { class: 'hint' }, 'Links they sent (plain text: check them before you open one)'), (r.links || []).map((l, i) => h('div', null, h('code', null, l), ' ', linkTag((r.link_kinds || [])[i])))));
-    detail.replaceChildren(backButton(), card(r.chat || r.jid, (r.why || []).join(' · '), acts, ...extra, h('div', { class: 'hint' }, 'Reading…')));
+    detail.replaceChildren(backButton(), card(title(), why(), acts, ...extra, h('div', { class: 'hint' }, 'Reading…')));
     try {
       const th = await api('thread', { chat: r.jid, limit: '30' });
       if (mine !== shown) return;
-      detail.replaceChildren(backButton(), card(r.chat || r.jid, (r.why || []).join(' · '), acts, ...extra, threadView(th)));
+      detail.replaceChildren(backButton(), card(title(), why(), acts, ...extra, threadView(th)));
     } catch (e) {
-      if (mine === shown) detail.replaceChildren(backButton(), card(r.chat || r.jid, (r.why || []).join(' · '), acts, ...extra, h('div', { class: 'note bad' }, 'Could not read the chat: ' + e.message)));
+      if (mine === shown) detail.replaceChildren(backButton(), card(title(), why(), acts, ...extra, h('div', { class: 'note bad' }, 'Could not read the chat: ' + e.message)));
     }
   }
   setKeys((e) => {
@@ -798,25 +983,28 @@ function todayView(t) {
     if (i < 0) i = Math.min(Math.max(keep.idx, 0), rows.length - 1);
     show(i, same && keep.open);
   } else if (rows.length && window.matchMedia('(min-width: 901px)').matches) show(0); // a wide screen opens on the top chat; a narrow one waits for a tap
-  const follows = (t.counts || {}).follow || 0;
+  const counts = t.counts || {}, follows = counts.follow || 0;
   const age = t.snapshot_age_minutes;
   const old = age == null || age > 90; // the line under the header says since when
-  const headline = t.need === 0 ? (old ? 'Nothing needed you in this copy' : '✓ All caught up') : t.need + (t.need === 1 ? ' chat needs' : ' chats need') + ' you';
-  const sub = [
-    t.need === 0 ? (old ? 'Newer messages are not in it.' : 'Nothing needs you right now.') : 'Most pressing first: answers you waited for, ended snoozes, replies you owe, drafts, promises.',
-    ...(follows ? [' ', h('a', { href: '#/waiting' }, follows + ' ha' + (follows === 1 ? 's' : 've') + ' not answered you'), '.'] : []),
-    rows.length < t.total ? ' The top ' + rows.length + ' are shown.' : null];
-  const top = h('div', { class: 'todayhead' }, h('div', null, h('div', { class: 'big' }, headline), h('div', { class: 'hint' }, sub)));
+  const headline = t.need === 0 ? (old ? 'Nothing needed you in this copy' : 'All caught up') : t.need + (t.need === 1 ? ' chat needs' : ' chats need') + ' you';
+  // What kind of need, counted: the drawings the faces below wear, with their words.
+  const tally = Object.keys(KINDS).filter((k) => k !== 'follow' && counts[k]).map((k) => h('span', { class: 'count-chip' }, badge(k), h('b', null, num(counts[k])), KINDS[k][counts[k] === 1 ? 1 : 2]));
+  if (follows) tally.push(h('a', { class: 'count-chip', href: '#/waiting', title: follows + ' ha' + (follows === 1 ? 's' : 've') + ' not answered you' }, badge('follow'), h('b', null, num(follows)), KINDS.follow[1]));
+  const top = h('div', { class: 'todayhead' }, h('div', null,
+    h('div', { class: 'big' }, t.need === 0 && !old ? ic('ok', 'big') : null, headline),
+    t.need === 0 ? h('div', { class: 'hint' }, old ? 'Newer messages are not in it.' : 'Nothing needs you right now.') : null,
+    tally.length ? h('div', { class: 'strip' }, tally) : null,
+    rows.length < t.total ? h('div', { class: 'hint' }, 'The top ' + rows.length + ' are shown.') : null));
   return [top, rows.length ? split : null];
 }
 
 function promises() {
   return [h('details', { class: 'howto' }, h('summary', null, 'How wa finds promises'),
       h('p', null, 'Messages where you said you would do something, and you have not written in that chat since. wa finds them by phrases ("I\'ll send", "îți trimit"), so some are not promises. Click a row to read the chat.')),
-    later(api('promises'), (ps) => card('Promises still open', 'the last 60 days, oldest first',
+    later(api('promises'), (ps) => card('Promises still open', 'oldest first',
       table([['Said'], ['Chat'], ['Your message'], ['Phrase']], [...(ps || [])].sort((a, b) => new Date(a.time) - new Date(b.time)).map((q) => ({
         click: () => openThread(q.chat_jid),
-        cells: [when(q.time, ' ago'), q.chat || q.chat_jid, clip(said(q), 160), q.phrase ? tag(q.phrase) : ''],
+        cells: [aged(q.time, when(q.time, ' ago')), named(q.chat || q.chat_jid, kindOf(q.chat_jid)), rich(clip(said(q), 160)), q.phrase ? tag(q.phrase, '', 'flag') : ''],
       })), LIST_START, 'No open promises.')), 'Promises still open')];
 }
 
@@ -824,17 +1012,18 @@ function health() {
   return [later(api('doctor'), (d) => {
     const order = { fail: 0, warn: 1, ok: 2 };
     const checks = [...(d.checks || [])].sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3));
-    const row = (c) => ({ cells: [tag(c.status, c.status), c.name, c.detail, c.hint ? h('span', { class: 'acts' }, h('code', null, c.hint), copyButton('Copy', c.hint)) : ''] });
+    const row = (c) => ({ cells: [tag(c.status, c.status, c.status), c.name, c.detail, c.hint ? h('span', { class: 'acts' }, h('code', null, c.hint), copyButton('Copy', c.hint)) : ''] });
     const head = [['Status'], ['Check'], ['What'], ['Fix']];
     const bad = checks.filter((c) => c.status !== 'ok'), fine = checks.filter((c) => c.status === 'ok');
     const c = d.counts || {}, fail = c.fail || 0, warn = c.warn || 0;
     const headline = fail ? (fail === 1 ? '1 thing needs fixing' : fail + ' things need fixing')
-      : warn ? (warn === 1 ? '1 thing to look at' : warn + ' things to look at') : '✓ Everything is in order';
+      : warn ? (warn === 1 ? '1 thing to look at' : warn + ' things to look at') : 'Everything is in order';
+    const state = fail ? 'fail' : warn ? 'warn' : 'ok';
     return [h('div', { class: 'todayhead' },
-      h('div', null, h('div', { class: 'big' }, headline),
+      h('div', null, h('div', { class: 'big is-' + state }, ic(state, 'big'), headline),
         h('div', { class: 'hint' }, bad.length ? bad.map((x) => x.name).join(', ') + '. ' : '', 'Run ', h('code', null, 'wa doctor'), ' in a terminal for the same list.')),
       button('Re-check', () => route(true))),
-      bad.length ? card('Needs a look', 'what keeps the copy fresh and your chats private', table(head, bad.map(row))) : null,
+      bad.length ? card('Needs a look', '', table(head, bad.map(row))) : null,
       // What is fine can wait behind one line, closed.
       fine.length ? h('details', { class: 'fine' }, h('summary', null, 'Show the ' + fine.length + (bad.length ? ' that are fine' : ' checks')), h('div', { class: 'card' }, table(head, fine.map(row)))) : null];
   }, 'Health')];
@@ -844,7 +1033,7 @@ function search() {
   const st = { who: 'any', since: '', limit: 60, text: '', found: null };
   const input = h('input', { type: 'search', placeholder: 'words in a message, photo caption or link title', autofocus: 'autofocus', 'aria-label': 'words to search for' });
   const filters = h('div', null);
-  const out = h('div', null, empty('Type something and press Enter.'));
+  const out = h('div', null, empty('Type something and press Enter.', 'search'));
   const day = (iso) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   function draw() {
     filters.replaceChildren(
@@ -858,7 +1047,9 @@ function search() {
     for (const m of shown) {
       const d = day(m.time);
       if (d !== last) { rows.push({ header: d }); last = d; }
-      rows.push({ click: () => openThread(m.chat_jid), cells: [clock(m.time), m.chat, m.from_me ? 'you' : m.sender, highlight(clip(said(m), 200), st.text)] });
+      const line = rich(clip(said(m), 200));
+      rows.push({ click: () => openThread(m.chat_jid), cells: [clock(m.time), named(m.chat, kindOf(m.chat_jid)), m.from_me ? [ic('reply'), ' you'] : named(m.sender, 'person'),
+        Array.isArray(line) ? [line[0], highlight(line[1], st.text)] : highlight(line, st.text)] });
     }
     const more = all.length >= st.limit && st.limit < 200 ? button('Show more', () => { st.limit = 200; go(); }) : null;
     out.replaceChildren(card(shown.length + (shown.length === all.length ? '' : ' of ' + all.length) + ' newest matches', all.length >= 200 ? 'the newest 200: narrow it with the filters' : '',
@@ -877,7 +1068,7 @@ function search() {
   }
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   draw();
-  return [h('div', { class: 'bar' }, input, h('button', { on: { click: go } }, 'Search')), filters, out];
+  return [h('div', { class: 'bar' }, input, h('button', { on: { click: go } }, ic('search'), 'Search')), filters, out];
 }
 
 // Why the last copy did not work, in plain words. The command's own words hold paths, so
@@ -891,7 +1082,7 @@ function copyFailure(error) {
 function sayOld(s, late) {
   const box = document.getElementById('stale');
   if (!late) { box.hidden = true; box.replaceChildren(); return; }
-  box.replaceChildren(h('strong', null, 'These are your chats as of ' + stamp(s.manifest.created_at) + '.'), ' ',
+  box.replaceChildren(ic('warn'), ' ', h('strong', null, 'These are your chats as of ' + stamp(s.manifest.created_at) + '.'), ' ',
     ...(s.last_error ? [copyFailure(s.last_error.error), ' ', h('a', { href: '#/health' }, 'See Health')]
       : ['Nothing newer has been copied: run ', h('code', null, 'wa refresh'), '.']));
   box.hidden = false;
@@ -902,8 +1093,8 @@ function snap() {
   const box = document.getElementById('snap');
   const copy = h('span', { class: 'pills' }), health = h('span', { class: 'pills' });
   box.replaceChildren(copy, health,
-    ...(privateView ? [] : [h('a', { class: 'btn quiet', href: '/private/on', title: 'hide every name, number and message, on the server, for showing this page to others' }, 'Hide names')]),
-    h('button', { title: 'read everything again', on: { click: () => route() } }, 'Reload'));
+    ...(privateView ? [] : [h('a', { class: 'btn quiet', href: '/private/on', title: 'hide every name, number and message, on the server, for showing this page to others' }, ic('eyeOff'), 'Hide names')]),
+    h('button', { title: 'read everything again', on: { click: () => route() } }, ic('reload'), 'Reload'));
   api('status').then((s) => {
     const kids = [];
     let old = false;
@@ -914,20 +1105,20 @@ function snap() {
       const late = (Date.now() - new Date(s.manifest.created_at).getTime()) > lateMs;
       old = late;
       kids.push(h('span', { class: 'pill' + (late ? ' warn' : ''), title: sched ? 'a snapshot every ' + sched + ' minutes' : 'a snapshot only when you run wa refresh' },
-        'copy ' + copyAge(s.manifest.created_at) + (sched ? '' : ' · not scheduled')));
+        ic('clock'), 'copy ' + copyAge(s.manifest.created_at) + (sched ? '' : ' · not scheduled')));
       // What this page shows is of the copy it read last; a newer one is a click away.
       if (seenCopy === null) seenCopy = s.manifest.created_at;
-      else if (s.manifest.created_at !== seenCopy) kids.push(h('button', { class: 'pill warn', title: 'a newer copy of your chats has been taken since this page read them', on: { click: () => route() } }, 'a newer copy is ready · Reload'));
+      else if (s.manifest.created_at !== seenCopy) kids.push(h('button', { class: 'pill warn', title: 'a newer copy of your chats has been taken since this page read them', on: { click: () => route() } }, ic('reload'), 'a newer copy is ready · Reload'));
     }
     // While the copy is old the line under the header says why: no second pill for it.
-    if (s.last_error && !old) kids.push(h('span', { class: 'pill bad', title: s.last_error.error }, 'last snapshot failed ' + (ago(s.last_error.at) === 'now' ? 'just now' : ago(s.last_error.at) + ' ago')));
+    if (s.last_error && !old) kids.push(h('span', { class: 'pill bad', title: s.last_error.error }, ic('fail'), 'last snapshot failed ' + (ago(s.last_error.at) === 'now' ? 'just now' : ago(s.last_error.at) + ' ago')));
     copy.replaceChildren(...kids);
     sayOld(s, old);
   }, (e) => copy.replaceChildren(h('span', { class: 'pill bad' }, e.message)));
   api('doctor').then((d) => {
     const fail = (d.counts || {}).fail || 0, warn = (d.counts || {}).warn || 0;
-    if (fail) health.replaceChildren(h('a', { class: 'pill bad', href: '#/health' }, fail + (fail === 1 ? ' problem' : ' problems')));
-    else if (warn) health.replaceChildren(h('a', { class: 'pill warn', href: '#/health' }, warn + (warn === 1 ? ' warning' : ' warnings')));
+    if (fail) health.replaceChildren(h('a', { class: 'pill bad', href: '#/health' }, ic('fail'), fail + (fail === 1 ? ' problem' : ' problems')));
+    else if (warn) health.replaceChildren(h('a', { class: 'pill warn', href: '#/health' }, ic('warn'), warn + (warn === 1 ? ' warning' : ' warnings')));
     else health.replaceChildren();
   }, () => { /* the pill is a hint: the Health tab says what failed */ });
 }
@@ -1002,7 +1193,7 @@ if (demo) {
 if (privateView) {
   document.body.prepend(h('div', { class: 'private-banner', role: 'note' }, h('strong', null, 'PRIVATE VIEW'),
     ' names, numbers and messages are hidden before they reach this page; counts, dates and kinds are real. Read-only. ',
-    privateForced ? null : h('a', { href: '/private/off' }, 'Show names')));
+    privateForced ? null : h('a', { href: '/private/off' }, ic('eye'), ' Show names')));
 }
 renderPrefs();
 route();

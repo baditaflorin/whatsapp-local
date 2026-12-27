@@ -5,7 +5,7 @@ labels: whatsapp-version
 ---
 
 WhatsApp changes its database without notice, and this tool has only been tried
-against WhatsApp 26.45. If an update broke something, the most useful thing is the
+against WhatsApp 26.45 and 27.1.19. If an update broke something, the most useful thing is the
 shape of the database, which holds no chats.
 
 **Do not paste real chat content, names, numbers or your page key.**

@@ -33,9 +33,14 @@ invented.
   `~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared`.
 - Go, only if you build it from source (the version named in `go.mod`). There is
   no cgo, so no C compiler, no database server and no other dependency.
-- It has only been tried against WhatsApp 26.45. WhatsApp changes its database
-  without notice. If a command breaks after an update, open an issue with the
-  output of `wa schema` (table and column names only, never chat content).
+- It has been tried against WhatsApp 26.45 and 27.1.19. WhatsApp changes its
+  database without notice. If a command breaks after an update, open an issue
+  with the output of `wa schema` (table and column names only, never chat
+  content).
+- If `wa` reports `no ChatStorage.sqlite` after a WhatsApp update, log in to
+  WhatsApp Desktop again, then run `wa refresh`. To keep your old snapshot, copy
+  `~/Library/Application Support/whatsapp-local/snapshot` first: the next good
+  copy replaces it. Join requests from before may no longer show.
 - macOS only: WhatsApp keeps its data elsewhere on Windows and Linux, and the
   Full Disk Access and launchd parts are macOS features.
 

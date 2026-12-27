@@ -69,7 +69,7 @@ func init() {
 			"                                  never reads your chats (default port 8766)\n" +
 			"  wa admin   --private [--port N]  your own chats with names, numbers and messages hidden on the server,\n" +
 			"                                  read-only, no way to show them (default port 8767); the page's\n" +
-			"                                  Private view link does the same for a page that can switch back\n",
+			"                                  Hide names button does the same for a page that can switch back\n",
 		noStore: true,
 		run:     runAdmin,
 	}

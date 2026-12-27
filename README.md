@@ -452,8 +452,8 @@ wa admin --private      # your own chats, names and messages hidden; read-only; 
 ```
 
 For showing the page you really use, on your real chats, without showing who
-they are. Every page also has a **Private view: off** link in its footer that
-turns the same thing on for that browser and **Show real data** to turn it
+they are. Every page also has a **Hide names** button in its header that
+turns the same thing on for that browser and **Show names** to turn it
 off (the `--private` page has no way off, so it cannot be flipped by accident on
 camera).
 
@@ -500,9 +500,9 @@ and the links they sent, the last messages of the chat, `j`/`k` to move and `o`
 to open the chat (with the draft typed in, when one waits), and per chat Done
 and Snooze (1, 3 or 7 days); a notice after either has an Undo that takes the
 mark off. A draft shows Open in WhatsApp, Copy text, Edit and Drop. **Health**: `wa doctor`, and
-a pill in the header when something fails. **Overview**: how many messages and chats, who waits for you
+a pill in the header when something fails. **Overview**: how many chats need you, then who waits for you
 and for how long, people waiting to be let in, drafts to open, and a chart of
-messages per day (`wa daily`). **Waiting**: the inbox, who has not answered you
+messages per day (`wa daily`), with the totals in one line under it. **Waiting**: the inbox, who has not answered you
 and unread chats. **Join requests**: who asked to join a group, where you stand
 with each, the links they sent, the same Done, Snooze and draft buttons, and
 an "Open chat" link when no draft waits. **Drafts**: what waits, with the same
@@ -514,7 +514,10 @@ the newest snapshot on every load: run `wa refresh` for a fresher one.
 
 The header pill says how old the copy is. It is grey while the copy is fresh and
 amber only when it is later than the schedule allows (three intervals, at least
-90 minutes; 12 hours when nothing is scheduled). Long lists start with ten rows
+90 minutes; 12 hours when nothing is scheduled). Then one line under the header
+says as of when you are reading, and why nothing newer is there when the last
+copy failed. **Hide names** in the header turns the private view on. On a narrow
+screen a chat you tap takes the page, with **All chats** to go back. Long lists start with ten rows
 (seven on Today) and a "Show more" button, times read "3 days" with the exact
 time when you hover them, and Health begins with one sentence, with the checks
 that are fine folded away.

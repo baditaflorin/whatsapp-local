@@ -24,7 +24,7 @@ func TestAdminPageSpeaksPlainly(t *testing.T) {
 
 	// 1: a narrow screen shows the list or the chat, with a way back, and says nothing about keys on touch.
 	has("Today", today, "split.classList.add('open')", "split.classList.remove('open')", "'← All chats'", "show(i, same && keep.open)", "class: 'keysonly'")
-	has("chats()", funcBody(t, src, "chats"), "href: '#/chats' }, '← All chats')", "'split' + (jid ? ' open' : '')")
+	has("chats()", funcBody(t, src, "chats"), "href: '#/chats' }, face('← All chats'))", "'split' + (jid ? ' open' : '')")
 	has("app.css", css, ".split.open > :first-child, .split:not(.open) > :last-child, .picker.open { display: none; }")
 	coarse := css[strings.Index(css, "@media (pointer: coarse)"):]
 	has("the touch rules", coarse[:strings.Index(coarse, "\n}\n")], ".keysonly { display: none !important; }")

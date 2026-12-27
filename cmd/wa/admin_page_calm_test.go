@@ -98,6 +98,8 @@ func TestPageColoursReachAA(t *testing.T) {
 		{"accent-ink", "accent", "a button, the tab you are on"},
 		{"warn", "warn-bg", "a warning"}, {"bad", "bad-bg", "a problem"}, {"ok", "ok-bg", "a good state tag"},
 		{"warn", "panel", "an amber number"}, {"bad", "panel", "a red number"}, {"ok", "panel", "a green number"},
+		{"av-a-ink", "av-a", "a face"}, {"av-b-ink", "av-b", "a face"}, {"av-c-ink", "av-c", "a face"},
+		{"av-d-ink", "av-d", "a face"}, {"av-e-ink", "av-e", "a face"}, {"av-f-ink", "av-f", "a face"},
 	}
 	for name, theme := range map[string]map[string]string{"light": light, "dark": darkAuto} {
 		for _, p := range pairs {
@@ -132,7 +134,7 @@ func TestPageIsQuietAndTouchable(t *testing.T) {
 	for _, want := range []string{
 		".pill.warn {", ".pill.bad {",
 		"@media (pointer: coarse)", "min-height: 44px",
-		"@media (max-width: 1180px)",
+		"nav { flex: 1 1 100%; order: 3; flex-wrap: nowrap; overflow-x: auto;",
 		".msg.me .who, .msg.me .quote { color: var(--mine-muted); }",
 		".day {", "details.fine", "dialog.keys", "kbd {", "time { white-space: nowrap; }",
 	} {

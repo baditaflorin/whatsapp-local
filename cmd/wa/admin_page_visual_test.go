@@ -190,3 +190,13 @@ check([0, 1, 2, 3, 7, 8].map(ageSteps).join(), '1,2,2,3,3,4');`,
 		t.Errorf("node: %v\n%s", err, out)
 	}
 }
+
+// A person with no chat (a saved draft for someone new) is not an error.
+func TestAdminPageNothingToReadIsNotAFailure(t *testing.T) {
+	js := readPage(t, "app.js")
+	for _, want := range []string{"/^no chat matches /.test(e.message)", "'No messages with them yet.'", "pane.replaceChildren(back(), noThread(e))", "...extra, noThread(e)"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js is missing %q", want)
+		}
+	}
+}

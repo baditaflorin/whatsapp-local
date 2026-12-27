@@ -653,6 +653,14 @@ function drafts() {
     later(api('campaigns'), (camps) => card('Outreach rounds', '', rounds(camps || [])), 'Outreach rounds')];
 }
 
+// A draft can be for someone you never chatted with: nothing to read is not a
+// failure, so it does not look like one.
+function noThread(e) {
+  return /^no chat matches /.test(e.message)
+    ? h('div', { class: 'hint' }, 'No messages with them yet.')
+    : h('div', { class: 'note bad' }, 'Could not read the chat: ' + e.message);
+}
+
 function threadView(t) {
   const box = h('div', { class: 'thread' });
   let day = '';
@@ -701,7 +709,7 @@ function chats(jid) {
     pane.replaceChildren(card('Chat', '', h('div', { class: 'hint' }, 'Reading…')));
     api('thread', { chat: jid, limit: '80' }).then(
       (t) => pane.replaceChildren(back(), card([avatar(t.chat.name || t.chat.jid, t.chat.kind), t.chat.name || t.chat.jid], 'last ' + (t.messages || []).length + ' · written by others', threadView(t))),
-      (e) => pane.replaceChildren(back(), h('div', { class: 'note bad' }, 'Could not read the chat: ' + e.message)));
+      (e) => pane.replaceChildren(back(), noThread(e)));
   }
   drawFilters();
   fill();
@@ -957,7 +965,7 @@ function todayView(t) {
       if (mine !== shown) return;
       detail.replaceChildren(backButton(), card(title(), why(), acts, ...extra, threadView(th)));
     } catch (e) {
-      if (mine === shown) detail.replaceChildren(backButton(), card(title(), why(), acts, ...extra, h('div', { class: 'note bad' }, 'Could not read the chat: ' + e.message)));
+      if (mine === shown) detail.replaceChildren(backButton(), card(title(), why(), acts, ...extra, noThread(e)));
     }
   }
   setKeys((e) => {

@@ -269,6 +269,15 @@ func (s *Store) NameOf(ctx context.Context, jid string) string {
 // ChatsWith lists the chats with a JID: a group's own, or a person's under
 // their number and under their @lid.
 func (s *Store) ChatsWith(ctx context.Context, jid string) ([]Chat, error) {
+	out, err := s.samePersonChats(ctx, jid)
+	if err == nil && len(out) == 0 {
+		return nil, fmt.Errorf("no chat with %s in the snapshot yet", jid)
+	}
+	return out, err
+}
+
+// samePersonChats is ChatsWith without an error for nobody, newest first.
+func (s *Store) samePersonChats(ctx context.Context, jid string) ([]Chat, error) {
 	ids, err := s.strings(ctx, `WITH c AS (SELECT coalesce((SELECT canon FROM alias WHERE alias = ?1), ?1) AS canon)
 		SELECT ?1 UNION SELECT canon FROM c UNION SELECT alias FROM alias, c WHERE alias.canon = c.canon`, jid)
 	if err != nil {
@@ -287,9 +296,6 @@ func (s *Store) ChatsWith(ctx context.Context, jid string) ([]Chat, error) {
 		if want[c.JID] {
 			out = append(out, c)
 		}
-	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("no chat with %s in the snapshot yet", jid)
 	}
 	return out, nil
 }

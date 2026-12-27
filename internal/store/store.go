@@ -407,6 +407,9 @@ func (e *AmbiguousError) Error() string {
 
 // FindChat resolves a JID, an exact name or a unique part of a name.
 func (s *Store) FindChat(ctx context.Context, query string, kind Kind) (Chat, error) {
+	if strings.HasSuffix(query, "@s.whatsapp.net") || strings.HasSuffix(query, "@lid") {
+		return s.personChat(ctx, query, kind)
+	}
 	all, err := s.Chats(ctx, ChatFilter{Kind: kind, Query: query})
 	if err != nil {
 		return Chat{}, err
@@ -431,6 +434,33 @@ func (s *Store) FindChat(ctx context.Context, query string, kind Kind) (Chat, er
 		return Chat{}, &AmbiguousError{Query: query, Matches: exact}
 	}
 	return Chat{}, &AmbiguousError{Query: query, Matches: all}
+}
+
+// personChat finds the chat of the person with this address. wa lists people
+// by their number, but WhatsApp may keep the chat under their @lid id, or the
+// other way round. A full address is never matched in part: one number can be
+// the end of another.
+func (s *Store) personChat(ctx context.Context, jid string, kind Kind) (Chat, error) {
+	same, err := s.samePersonChats(ctx, jid)
+	if err != nil {
+		return Chat{}, err
+	}
+	var found *Chat
+	for i, c := range same {
+		if kind != "" && c.Kind != kind {
+			continue
+		}
+		if c.JID == jid {
+			return c, nil
+		}
+		if found == nil {
+			found = &same[i]
+		}
+	}
+	if found == nil {
+		return Chat{}, fmt.Errorf("no chat matches %q", jid)
+	}
+	return *found, nil
 }
 
 // Member is one participant of a group.

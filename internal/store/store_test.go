@@ -130,6 +130,39 @@ func TestChatsKindsOrderAndNames(t *testing.T) {
 	}
 }
 
+// The lists name a person by their number; WhatsApp 27 keeps many chats under
+// the person's @lid id. Either address has to open the one chat.
+func TestFindChatUnderTheOtherAddress(t *testing.T) {
+	ctx := context.Background()
+	dir := fixture(t)
+	exec(t, filepath.Join(dir, "ChatStorage.sqlite"),
+		`INSERT INTO ZWACHATSESSION VALUES
+			(5, '77777@lid', 'Elena V', `+ftoa(day(3))+`, 0, NULL),
+			(6, '140755555555@s.whatsapp.net', 'Altcineva', `+ftoa(day(4))+`, 0, NULL),
+			(7, '40722222222@s.whatsapp.net', 'Bogdan', `+ftoa(day(6))+`, 0, NULL),
+			(8, '140744444444@s.whatsapp.net', 'Inca unul', `+ftoa(day(7))+`, 0, NULL)`)
+	s := openAt(t, dir)
+	for query, want := range map[string]int64{
+		"40755555555@s.whatsapp.net":  5, // the chat is under the @lid
+		"77777@lid":                   5,
+		"55555@lid":                   7, // the chat is under the number
+		"40722222222@s.whatsapp.net":  7,
+		"140755555555@s.whatsapp.net": 6,
+	} {
+		if c, err := s.FindChat(ctx, query, ""); err != nil || c.ID != want {
+			t.Errorf("FindChat(%s) = chat %d, %v; want chat %d", query, c.ID, err, want)
+		}
+	}
+	// 99999@lid is 40744444444, who has no chat: the longer number that ends
+	// the same way belongs to someone else.
+	if c, err := s.FindChat(ctx, "40744444444@s.whatsapp.net", ""); err == nil {
+		t.Errorf("a person with no chat opened chat %d", c.ID)
+	}
+	if c, err := s.FindChat(ctx, "40755555555@s.whatsapp.net", KindGroup); err == nil {
+		t.Errorf("a person's address found the group %d", c.ID)
+	}
+}
+
 func TestFindChat(t *testing.T) {
 	s := open(t)
 	ctx := context.Background()

@@ -86,10 +86,10 @@ func TestAdminPageShowsBeforeItTells(t *testing.T) {
 
 	// 3: a face for every chat, and a label on the ones that are a drawing.
 	has("avatar()", funcBody(t, src, "avatar"), "role: 'img', 'aria-label': kind", "initials(name) || ic('person')")
-	has("named", src, "const named = (name, kind) => h('span', { class: 'person' }, avatar(name, kind), h('span', null, name));")
+	has("named", src, "const named = (name, kind, mark) => h('span', { class: 'person' }, avatar(name, kind, mark), h('span', null, name));")
 
 	// 4, 5: what a chat needs is on its face and counted under the headline, with a label.
-	has("badge()", funcBody(t, src, "badge"), "role: 'img', 'aria-label': kind, title: k[1]")
+	has("badge()", funcBody(t, src, "badge"), "role: 'img', 'aria-label': label || k[1], title: label || k[1]")
 	has("Today", today, "avatar(r.chat || r.jid, r.group ? 'group' : 'person', badge(r.kind)),\n        h('div', { class: 'qbody' },", "class: 'strip'", "class: 'count-chip'")
 	if strings.Contains(today, "Most pressing first") {
 		t.Error("Today explains its order in a sentence again")
@@ -170,7 +170,8 @@ globalThis.document = { createElement: (t) => new N(t), createElementNS: (_, t) 
 const SVGNS = '';`,
 		funcBody(t, src, "h"), funcBody(t, src, "svg"), pageObject(t, src, "ICONS"), line("const ic = "),
 		funcBody(t, src, "initials"), pageObject(t, src, "REASONS"), funcBody(t, src, "reason"),
-		pageObject(t, src, "MEDIA_ICON"), funcBody(t, src, "rich"), line("const ageSteps = "),
+		pageObject(t, src, "MEDIA_ICON"), funcBody(t, src, "rich"), funcBody(t, src, "linkText"), funcBody(t, src, "markPhrase"), line("const ageSteps = "),
+		`const tag = (t) => h('span', null, t);`,
 		`const read = (v) => (Array.isArray(v) ? v.map((p) => (typeof p === 'string' ? p : p.seen)).join('') : typeof v === 'string' ? v : v.seen);
 const check = (got, want) => { if (got !== want) { console.log(JSON.stringify(got) + ' is not ' + JSON.stringify(want)); process.exitCode = 1; } };
 check(initials('Amara Okafor'), 'AO'); check(initials('maya'), 'M'); check(initials('Contact 12'), 'C1'); check(initials('+40 700 000 001'), '');
@@ -181,7 +182,15 @@ for (const why of ['wrote last', 'asked to join Mountain Writers Circle, drafted
   check(read(reason(why)).includes(why), true);
 }
 check(reason('asked to join Circle, new').kids[1].kids[0].seen, 'Circle'); check(reason('draft #7 opened, not seen sent').kids[1].kids[0].seen, 'draft #7 not sent');
-check([0, 1, 2, 3, 7, 8].map(ageSteps).join(), '1,2,2,3,3,4');`,
+check([0, 1, 2, 3, 7, 8].map(ageSteps).join(), '1,2,2,3,3,4');
+// A link reads as it was sent, and the bold part is the website it goes to.
+for (const [link, site] of [['https://amara.example/writing', 'amara.example'], ['https://paypal.example@evil.example/x', 'evil.example'],
+  ['https://a@b@evil.example', 'evil.example'], ['https://evil.example\\@paypal.example', 'evil.example'], ['https://paypal.example.evil.example/paypal.example', 'paypal.example.evil.example'],
+  ['//evil.example/x', 'evil.example'], ['http:/evil.example', 'evil.example'], ['example.org:8080/a?b=https://c.example', 'example.org:8080'], ['www.example.com#@x.example', 'www.example.com']]) {
+  const e = linkText(link);
+  check(read(e), link); check(e.kids[1].seen, site);
+}
+check(read(markPhrase("Sure, I'll send it", "i'll send")), "Sure, I'll send it");`,
 	}, "\n")
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -189,6 +198,32 @@ check([0, 1, 2, 3, 7, 8].map(ageSteps).join(), '1,2,2,3,3,4');`,
 	if err != nil {
 		t.Errorf("node: %v\n%s", err, out)
 	}
+}
+
+// Whose move it is and who said what look the same on every screen.
+func TestAdminPageSaysWhoseMove(t *testing.T) {
+	src := readPage(t, "app.js")
+	has := func(name string, wants ...string) {
+		t.Helper()
+		body := funcBody(t, src, name)
+		for _, want := range wants {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s() lost %q", name, want)
+			}
+		}
+	}
+	if !strings.Contains(src, "const move = (yours) => (yours ? badge('reply', 'your move') : badge('follow', 'their move'));") {
+		t.Error("the two move marks changed")
+	}
+	has("waiting", "move(true), 'Waiting for your reply'", "move(false), 'You wrote last'", "bubble(false,", "bubble(true,")
+	has("chats", "turn.has(c.jid) ? move(turn.get(c.jid)) : null")
+	// The end of a chat with one person only: a group has no single turn.
+	has("threadView", "t.chat.kind === 'person'", "'Their move · you wrote ' : 'Your move · they wrote '")
+	// A chip filters the queue, and which one is in the address.
+	has("todayView", "'aria-pressed': String(only === k)", "history.replaceState(null, '', only ? '#/today/' + only : '#/today');", "'Their move: no answer yet'")
+	has("search", "bubble(m.from_me,")
+	has("promises", "bubble(true,", "markPhrase(s, q.phrase)")
+	has("requests", "funnel(r.counts)")
 }
 
 // A person with no chat (a saved draft for someone new) is not an error.

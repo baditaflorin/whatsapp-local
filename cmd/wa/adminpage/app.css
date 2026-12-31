@@ -56,7 +56,7 @@ a.tile:hover { border-color: var(--accent); }
 .tile .n { font-size: 26px; font-weight: 650; letter-spacing: -0.5px; }
 .tile .l { color: var(--muted); font-size: 12px; }
 .tile.hot .n { color: var(--warn); }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: var(--cardpad); margin-bottom: var(--gap); overflow-x: auto; }
 .grid .card { margin-bottom: 0; }
 table { border-collapse: collapse; width: 100%; }
@@ -80,7 +80,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 input, select { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 6px 10px; }
 input[type=search] { min-width: 260px; }
 .split { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.2fr); gap: 16px; align-items: start; }
-@media (max-width: 900px) { .split { grid-template-columns: 1fr; } .grid { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
 .thread { display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow-y: auto; }
 .msg { max-width: 78%; padding: 7px 11px; border-radius: 12px; background: var(--theirs); white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.me { align-self: flex-end; background: var(--mine); }
@@ -244,7 +245,6 @@ details.howto > summary { cursor: pointer; padding: 4px 0; }
 details.howto p { margin: 6px 0 0; max-width: 70ch; color: var(--ink); }
 .draftbox code { overflow-wrap: anywhere; }
 .totals { margin: -6px 0 var(--gap); }
-.todayhead .big a { color: inherit; }
 /* A narrow screen shows the list or the open chat, never one under the other. */
 .back, a.btn.back { display: none; margin-bottom: 8px; }
 @media (max-width: 900px) {
@@ -355,3 +355,69 @@ tr.click > td:last-child::after { content: "›"; position: absolute; right: 8px
   .snap > button:not(.pill) .ic { width: 18px; height: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { main { transition: none; } }
+
+/* Whose move: a filled mark is yours, an outlined one is theirs. */
+.badge.k-follow { background: var(--panel); color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--muted); }
+h2 .badge { width: 22px; height: 22px; }
+.turn { align-self: center; flex: none; display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 3px 12px 3px 4px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--muted); }
+.turn.you { color: var(--ink); border-color: var(--accent); font-weight: 600; }
+tr.sel td:first-child, .qrow.sel { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* A message looks the same wherever it is: theirs grey, yours green, the flat corner on the speaker's side. */
+.bub { display: inline-block; max-width: 100%; padding: 5px 11px; border-radius: 4px 12px 12px 12px; background: var(--theirs); text-align: left; overflow-wrap: anywhere; }
+.bub.me { background: var(--mine); border-radius: 12px 4px 12px 12px; }
+.bub .by { font-weight: 600; }
+.sw { display: inline-block; width: 12px; height: 10px; border: 1px solid var(--recv); border-radius: 2px 5px 5px 5px; background: var(--theirs); }
+.sw.me { border-color: var(--accent); border-radius: 5px 2px 5px 5px; background: var(--mine); }
+.chip.on .sw { border-color: var(--accent-ink); }
+.thread { gap: 0; }
+.thread > * { flex: none; }
+.msg { align-self: flex-start; margin-top: 7px; border-radius: 4px 12px 12px 12px; }
+.msg.me { border-radius: 12px 4px 12px 12px; align-self: flex-end; }
+.msg.same { margin-top: 2px; border-radius: 12px; }
+.msg .who { font-weight: 600; }
+.msg .at { float: right; margin: 7px -3px -2px 10px; font-size: 11px; line-height: 1; color: var(--muted); }
+.msg.me .at { color: var(--mine-muted); }
+
+/* The queue: a chip that filters is pressed, and the open chat says where it is. */
+button.count-chip { font-size: 13px; }
+.count-chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.count-chip[aria-pressed=true] .badge { background: var(--accent-ink); color: var(--accent); box-shadow: none; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.stepper button { justify-content: center; min-width: 32px; padding: 5px 8px; }
+button:disabled, button:disabled:hover { opacity: .35; cursor: default; border-color: var(--line); }
+
+/* Numbers in two kinds. */
+.tilegroups { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 20px; }
+.tilegroup { display: flex; flex-direction: column; }
+.tilegroup h2 { margin: 0 0 8px; font-size: 13px; }
+.tilegroup .tiles { flex: 1; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-bottom: 0; }
+@media (max-width: 900px) { .tilegroups { grid-template-columns: 1fr; } }
+.legend b { color: var(--ink); }
+
+/* Where the join requests stand. */
+.funnel { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.funnel li { flex: 1 1 8rem; display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; border-radius: 8px; border-top: 3px solid var(--accent); background: var(--bg); }
+.funnel b { font-size: 20px; }
+.funnel span { color: var(--muted); font-size: 12px; }
+.funnel li.none { border-top-color: var(--line); }
+.funnel li.none b { color: var(--muted); }
+.funnel li.s-answered:not(.none) { border-top-color: var(--ok); background: var(--ok-bg); }
+.funnel li.s-answered:not(.none) span { color: var(--ok); font-weight: 600; }
+
+/* A link: the website's name is what to read. */
+code.url { overflow-wrap: anywhere; color: var(--muted); }
+code.url b { color: var(--ink); }
+
+/* Actions that are a drawing alone. */
+button.icon { justify-content: center; gap: 0; min-width: 34px; min-height: 30px; font-size: 0; }
+button.icon .ic { width: 16px; height: 16px; }
+@media (pointer: coarse) { button.icon { min-width: 44px; min-height: 44px; } }
+
+/* Tabs that continue past an edge fade there. */
+nav.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+nav.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+nav.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+.side { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; color: var(--muted); font-size: 12px; font-weight: 600; }
+td .av .badge { right: -7px; bottom: -5px; width: 16px; height: 16px; }
+td .av .badge .ic { width: 9px; height: 9px; }

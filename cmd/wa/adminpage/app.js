@@ -908,7 +908,7 @@ function draftView(d, phone, group, clipAt) {
     const link = group ? null : draftLink(d, phone); // a group has no link, whatever phone it carries
     root.replaceChildren(
       h('div', { class: 'msg me' }, clipAt ? clip(d.text, clipAt) : d.text),
-      h('div', { class: 'acts' }, link, mini(copyButton('Copy text', d.text)), mini(button('Edit', edit)), dropButton(d)),
+      h('div', { class: 'acts' }, link, h('span', { class: 'acts' }, mini(copyButton('Copy text', d.text)), mini(button('Edit', edit)), dropButton(d))),
       ...(link ? [] : [h('div', { class: 'hint' }, noLinkWhy(d, phone, group))]));
   }
   function edit() {
@@ -928,7 +928,7 @@ function suggestionBox(s) {
     h('div', { class: 'hint' }, 'Suggested reply #' + s.id + (s.why ? ' (' + s.why + ')' : '') + ': not a draft until you accept it'),
     h('div', { class: 'msg me' }, s.text),
     h('div', { class: 'acts' }, button('Accept as a draft', () => change('suggest_accept', { id: s.id })),
-      mini(copyButton('Copy text', s.text)), mini(button('Drop', () => change('suggest_drop', { id: s.id }), 'warn'))));
+      h('span', { class: 'acts' }, mini(copyButton('Copy text', s.text)), mini(button('Drop', () => change('suggest_drop', { id: s.id }), 'warn')))));
 }
 
 let keyHandler = null;

@@ -132,6 +132,8 @@ const ICONS = {
   rows: 'M4 6h16 M4 12h16 M4 18h16',
   back: 'M10.5 5.5L4 12l6.5 6.5 M4.5 12H20',
   down: 'M6 9.5l6 6 6-6',
+  prev: 'M14.5 5.5L8 12l6.5 6.5',
+  next: 'M9.5 5.5L16 12l-6.5 6.5',
   x: 'M6 6l12 12 M18 6L6 18',
 };
 const ic = (name, cls) => svg('svg', { class: 'ic' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, svg('path', { d: ICONS[name] || ICONS.chat }));
@@ -173,10 +175,13 @@ const KINDS = {
   answered: ['checks', 'answered you', 'answered you'], snooze: ['clock', 'snooze ended', 'snoozes ended'], reply: ['reply', 'to reply to', 'to reply to'],
   join: ['userPlus', 'to let in', 'to let in'], draft: ['pencil', 'draft', 'drafts'], promise: ['flag', 'promise', 'promises'], follow: ['hourglass', 'not answering', 'not answering'],
 };
-function badge(kind) {
+function badge(kind, label) {
   const k = KINDS[kind];
-  return k ? h('span', { class: 'badge k-' + kind, role: 'img', 'aria-label': kind, title: k[1] }, ic(k[0])) : null;
+  return k ? h('span', { class: 'badge k-' + kind, role: 'img', 'aria-label': label || k[1], title: label || k[1] }, ic(k[0])) : null;
 }
+// Whose move it is, said the same way on every screen: the reply arrow, filled,
+// when it is yours; the hourglass, in outline, when it is theirs.
+const move = (yours) => (yours ? badge('reply', 'your move') : badge('follow', 'their move'));
 
 // Why a chat is listed, as a drawing and as few words as say it. A screen reader
 // and the hover hear the whole sentence; one this page does not know is shown as it is.
@@ -200,6 +205,20 @@ function rich(text) {
   if (!m) return text;
   const word = /no text/.test(m[1]) ? 'message with no text' : m[1], rest = String(text).slice(m[0].length);
   return [h('span', { class: 'media', title: word }, ic(MEDIA_ICON[word] || 'chat'), rest ? h('span', { class: 'sr' }, word + ': ') : null), rest || word];
+}
+
+// A message looks the same wherever it is quoted: theirs is grey, yours green,
+// and the flat corner is on the side of whoever said it.
+const bubble = (mine, ...body) => h('div', { class: 'bub' + (mine ? ' me' : '') }, mine ? h('span', { class: 'sr' }, 'You said: ') : null, ...body);
+// Runs fn over the words of a line from rich(), leaving its drawing as it is.
+const words = (line, fn) => (Array.isArray(line) ? [line[0], fn(line[1])] : fn(line));
+// A link somebody sent, as text and never an anchor. The website's name stands
+// out, because that says where it goes: not a name before an @, and not one that
+// only appears further along the address.
+function linkText(link) {
+  const m = /^((?:[a-z][a-z0-9+.-]*:(?=[/\\]))?[/\\]*)([^/\\?#]*)([\s\S]*)$/i.exec(String(link));
+  const at = m[2].lastIndexOf('@') + 1;
+  return h('code', { class: 'url' }, m[1] + m[2].slice(0, at), h('b', null, m[2].slice(at)), m[3]);
 }
 
 // How long something has waited, as bars: one for today, four for over a week.
@@ -258,6 +277,14 @@ function track(state) {
     h('span', null, state));
 }
 
+// Where the requests stand: the steps of a track, with how many are at each.
+function funnel(counts) {
+  const all = counts || {};
+  const steps = STEPS.concat(Object.keys(all).filter((k) => !STEPS.includes(k)));
+  return h('ol', { class: 'funnel', 'aria-label': 'how many are at each step' }, steps.map((s) => h('li', { class: (s === 'answered' ? 's-answered' : '') + (all[s] ? '' : ' none') },
+    h('b', null, num(all[s] || 0)), h('span', null, s === 'answered' ? 'answered, your move' : s))));
+}
+
 async function api(name, params) {
   const q = params ? '?' + new URLSearchParams(params) : '';
   if (name in badges) badgeAt[name] = Date.now(); // asked just now: nobody asks again for the label
@@ -306,7 +333,16 @@ function renderNav() {
     navShown = navName;
     nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2;
   }
+  navEdges();
 }
+// Tabs that do not fit fade out at the edge they continue past.
+function navEdges() {
+  const nav = document.getElementById('nav');
+  nav.classList.toggle('more-left', nav.scrollLeft > 4);
+  nav.classList.toggle('more-right', nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
+}
+document.getElementById('nav').addEventListener('scroll', navEdges, { passive: true });
+window.addEventListener('resize', navEdges);
 
 // The page's actions. The server wants the key cookie, a same-origin POST and
 // this token (a keyed hash of the key: the cookie is HttpOnly, so the page
@@ -386,7 +422,7 @@ function said(m) {
   return '[' + (MEDIA[m.type] || 'message with no text') + ']';
 }
 // A chat in a list: its face and its name.
-const named = (name, kind) => h('span', { class: 'person' }, avatar(name, kind), h('span', null, name));
+const named = (name, kind, mark) => h('span', { class: 'person' }, avatar(name, kind, mark), h('span', null, name));
 const STATUS_ICON = { draft: 'pencil', opened: 'out', sent: 'check', replied: 'checks', dropped: 'trash' };
 const draftTag = (d) => tag('draft #' + d.id + (d.status === 'draft' ? ' waits' : ' ' + d.status), '', STATUS_ICON[d.status]);
 // The one place a WhatsApp send link is made. The phone is digits only. The text,
@@ -475,9 +511,15 @@ function chart(days) {
       svg('rect', { class: 's', x: x + bw * 0.52, y: T + ph - hs, width: bw * 0.38, height: hs, rx: 1 })));
   });
   if (days.length) {
-    s.append(svg('text', { x: L, y: H - 5 }, shortDay(days[0].day)), svg('text', { x: W - R, y: H - 5, 'text-anchor': 'end' }, shortDay(days[days.length - 1].day)));
+    s.append(svg('text', { x: L, y: H - 5 }, shortDay(days[0].day)), svg('text', { x: W - R, y: H - 5, 'text-anchor': 'end' }, dayName(days[days.length - 1].day + 'T12:00:00')));
   }
-  return h('div', null, s, h('div', { class: 'legend' }, h('span', null, h('i', { class: 'si' }), 'sent'), h('span', null, h('i', { class: 'ri' }), 'received')));
+  // A date under every week, so a bar can be placed without hovering.
+  for (let i = 7; i < days.length - 4; i += 7) {
+    const x = L + i * bw + bw / 2;
+    s.append(svg('line', { x1: x, x2: x, y1: T + ph, y2: T + ph + 4 }), svg('text', { x, y: H - 5, 'text-anchor': 'middle' }, shortDay(days[i].day)));
+  }
+  const total = (k) => h('b', null, num(days.reduce((n, d) => n + d[k], 0)));
+  return h('div', null, s, h('div', { class: 'legend' }, h('span', null, h('i', { class: 'si' }), 'sent ', total('sent')), h('span', null, h('i', { class: 'ri' }), 'received ', total('received'))));
 }
 
 // A section paints when its own data arrives. later() puts a placeholder where the
@@ -523,7 +565,7 @@ function sectionFailed(title, e, shape) {
 function chips(label, options, current, pick) {
   return h('div', { class: 'chips', role: 'group', 'aria-label': label },
     h('span', { class: 'hint' }, ic({ 'Who wrote it': 'person', 'How far back': 'clock', 'Round': 'send', 'Kind': 'people' }[label]), ' ' + label),
-    options.map(([v, l]) => h('button', { type: 'button', class: 'chip' + (v === current ? ' on' : ''), 'aria-pressed': String(v === current), on: { click: () => pick(v) } }, l)));
+    options.map(([v, l, art]) => h('button', { type: 'button', class: 'chip' + (v === current ? ' on' : ''), 'aria-pressed': String(v === current), on: { click: () => pick(v) } }, art || null, l)));
 }
 
 // The words you searched for, marked inside a piece of text. Built from text
@@ -535,22 +577,25 @@ function highlight(text, query) {
   return String(text).split(re).map((part, i) => (i % 2 ? h('mark', null, part) : part));
 }
 
-const countsText = (c) => Object.entries(c || {}).map(([k, v]) => v + ' ' + k).join(', ');
-
 function overview() {
   // One call each; the sections that need the same call share it.
   const digest = api('digest'), daily = api('daily'), schema = api('schema'), reqs = api('requests'), unread = api('unread'), today = api('today');
   const rows = (s, suffix) => ((s || []).find((t) => t.name.endsWith('.' + suffix)) || {}).rows;
   const T = (title, call, build) => later(call, build, title, 'tile');
-  const state = later(today, (t) => h('div', { class: 'todayhead' }, h('div', { class: 'big' },
-    ic(t.need ? 'sun' : 'ok', 'big'), t.need ? h('a', { href: '#/today' }, t.need + (t.need === 1 ? ' chat needs' : ' chats need') + ' you') : 'Nothing needed you in this copy')), 'What needs you');
-  const tiles = h('div', { class: 'tiles' },
-    T('waiting for you', digest, (d) => tile('waiting for you', num(d.waiting), d.waiting_over_2_days ? d.waiting_over_2_days + ' over 2 days' : '', '#/waiting', d.waiting_over_2_days > 0)),
-    T('not answering you', digest, (d) => tile('not answering you', num(d.not_answering), '', '#/waiting')),
-    T('unread chats', unread, (u) => tile('unread chats', u.length >= 50 ? '50+' : num(u.length), '', '#/waiting')),
-    T('join requests', reqs, (q) => tile('join requests', num(q.total), '', '#/requests', q.total > 0)),
-    T('drafts to open', digest, (d) => tile('drafts to open', num(d.drafts_to_open), d.drafts_opened_not_seen_sent ? d.drafts_opened_not_seen_sent + ' opened' : '', '#/drafts')),
-    T('open promises', digest, (d) => tile('open promises', num(d.open_promises), '', '#/promises')));
+  const state = later(today, (t) => h('div', { class: 'todayhead' },
+    h('div', { class: 'big' }, ic(t.need ? 'sun' : 'ok', 'big'), t.need ? t.need + (t.need === 1 ? ' chat needs' : ' chats need') + ' you' : 'Nothing needed you in this copy'),
+    t.need ? h('a', { class: 'btn', href: '#/today' }, ic('sun'), 'Go to Today') : null), 'What needs you');
+  // Two kinds of number, never mixed: what is yours to do, and what can wait.
+  const kind = (mark, title, ...list) => h('div', { class: 'tilegroup' }, h('h2', null, mark, title), h('div', { class: 'tiles' }, list));
+  const tiles = h('div', { class: 'tilegroups' },
+    kind(move(true), 'Your move',
+      T('waiting for you', digest, (d) => tile('waiting for you', num(d.waiting), d.waiting_over_2_days ? d.waiting_over_2_days + ' over 2 days' : '', '#/waiting', d.waiting_over_2_days > 0)),
+      T('join requests', reqs, (q) => tile('join requests', num(q.total), '', '#/requests', q.total > 0)),
+      T('drafts to open', digest, (d) => tile('drafts to open', num(d.drafts_to_open), d.drafts_opened_not_seen_sent ? d.drafts_opened_not_seen_sent + ' opened' : '', '#/drafts')),
+      T('open promises', digest, (d) => tile('open promises', num(d.open_promises), '', '#/promises'))),
+    kind(badge('follow', 'can wait'), 'Can wait',
+      T('not answering you', digest, (d) => tile('not answering you', num(d.not_answering), '', '#/waiting')),
+      T('unread chats', unread, (u) => tile('unread chats', u.length >= 50 ? '50+' : num(u.length), '', '#/waiting'))));
   return [state, tiles,
     later(daily, (d) => card('Messages per day', 'last 30 days', chart(d.days || [])), 'Messages per day', 'tall'),
     later(schema, (s) => h('p', { class: 'hint totals' }, num(rows(s, 'ZWAMESSAGE')) + ' messages in ' + num(rows(s, 'ZWACHATSESSION')) + ' chats on this Mac.'), 'Totals'),
@@ -568,17 +613,25 @@ function overview() {
 
 function waiting() {
   const go = (c) => () => openThread(c.jid);
+  // A title carries its mark and how many rows are under it.
+  const titled = (mark, title, list, cap, ...body) => card([mark, title], list.length ? h('b', null, list.length >= cap ? cap + '+' : num(list.length)) : null, ...body);
   return [
-    later(api('inbox'), (inbox) => card('Waiting for your reply', 'your move',
-      table([['Who'], ['Why'], ['Their last message'], ['Ago', 'num'], ['Draft']], (inbox || []).map((a) => ({
-        click: go(a.chat),
-        cells: [named(a.chat.name || a.chat.jid, a.chat.kind), (a.why || []).map(reason), rich(clip(said(a.last_message), 110)), aged(a.last_message.time, when(a.last_message.time)),
-          a.draft ? draftTag(a.draft) : ''],
-      })), LIST_START, 'Nobody is waiting for your reply.')), 'Waiting for your reply'),
-    later(api('followup'), (follow) => card('You wrote last', 'no answer yet',
-      table([['Who'], ['Your last message'], ['Ago', 'num']], (follow || []).map((w) => ({ click: go(w.chat), cells: [named(w.chat.name || w.chat.jid, w.chat.kind), rich(clip(said(w.last_message), 110)), aged(w.last_message.time, when(w.last_message.time))] })), LIST_START, 'Everyone you wrote to has answered.')), 'You wrote last'),
-    later(api('unread'), (unread) => card('Unread', '',
-      table([['Chat'], ['Unread', 'num'], ['Preview'], ['Ago', 'num']], (unread || []).map((c) => ({ click: go(c), cells: [named(c.name || c.jid, c.kind), [ic('mail'), ' ' + (c.unread < 0 ? 'marked' : num(c.unread))], rich(clip(c.last_text, 90)), aged(c.last_message, when(c.last_message))] })), LIST_START, 'Nothing unread.')), 'Unread')];
+    later(api('inbox'), (inbox) => {
+      const list = inbox || [];
+      // The title says they wrote last: a row says only what is more than that.
+      const more = (a) => (a.why || []).filter((w) => w !== 'wrote last');
+      const why = list.some((a) => more(a).length);
+      return titled(move(true), 'Waiting for your reply', list, 100,
+        table([['Who'], ...(why ? [['Why']] : []), ['They said'], ['Ago', 'num'], ['Draft']], list.map((a) => ({
+          click: go(a.chat),
+          cells: [named(a.chat.name || a.chat.jid, a.chat.kind), ...(why ? [more(a).map(reason)] : []), bubble(false, rich(clip(said(a.last_message), 110))), aged(a.last_message.time, when(a.last_message.time)),
+            a.draft ? draftTag(a.draft) : ''],
+        })), LIST_START, 'Nobody is waiting for your reply.'));
+    }, 'Waiting for your reply'),
+    later(api('followup'), (follow) => titled(move(false), 'You wrote last', follow || [], 50,
+      table([['Who'], ['You said'], ['Ago', 'num']], (follow || []).map((w) => ({ click: go(w.chat), cells: [named(w.chat.name || w.chat.jid, w.chat.kind), bubble(true, rich(clip(said(w.last_message), 110))), aged(w.last_message.time, when(w.last_message.time))] })), LIST_START, 'Everyone you wrote to has answered.')), 'You wrote last'),
+    later(api('unread'), (unread) => titled(ic('mail'), 'Unread', unread || [], 50,
+      table([['Chat'], ['Unread', 'num'], ['Preview'], ['Ago', 'num']], (unread || []).map((c) => ({ click: go(c), cells: [named(c.name || c.jid, c.kind), [ic('mail'), ' ' + (c.unread < 0 ? 'marked' : num(c.unread))], c.last_text ? bubble(false, rich(clip(c.last_text, 90))) : '', aged(c.last_message, when(c.last_message))] })), LIST_START, 'Nothing unread.')), 'Unread')];
 }
 
 function requests() {
@@ -598,20 +651,21 @@ function requests() {
       const rows = [];
       const again = (r.requests || []).some((q) => q.asked > 1); // the column only when someone asked twice
       for (const [g, qs] of groups) {
+        qs.sort((a, b) => (b.state === 'answered') - (a.state === 'answered')); // ready to let in: first
         rows.push({ header: [g, h('span', { class: 'hint' }, ' · ' + qs.length + (qs.length === 1 ? ' person' : ' people'))] });
         for (const q of qs) {
           // A draft of the person's own, if one still waits: its text is the link's text.
           const d = q.draft ? byID.get(q.draft) : null;
           rows.push({
             cells: [h('span', { class: 'who' }, named(q.name || q.phone || q.jid, 'person')), track(q.state), agedDays(q.days_waiting), ...(again ? [q.asked > 1 ? q.asked + '×' : ''] : []),
-              q.they_wrote ? aged(q.they_wrote, when(q.they_wrote)) : '', h('div', null, (q.links || []).map((l, i) => h('div', null, h('div', { class: 'clip' }, l), linkTag((q.link_kinds || [])[i])))),
-              h('div', null, d ? draftView(d, d.phone, d.group, 140) : chatLink(q.phone), chatActs(q.jid))],
+              q.they_wrote ? aged(q.they_wrote, when(q.they_wrote)) : '', h('div', null, (q.links || []).map((l, i) => h('div', null, h('div', { class: 'clip' }, linkText(l)), linkTag((q.link_kinds || [])[i])))),
+              h('div', { class: d ? '' : 'acts' }, d ? draftView(d, d.phone, d.group, 140) : chatLink(q.phone), chatActs(q.jid))],
           });
         }
       }
-      const counts = countsText(r.counts);
       return [dr.e ? h('div', { class: 'note bad' }, 'The drafts could not be read: ' + dr.e.message) : null,
-        card('Waiting to be let in', r.total + (r.since ? ' since ' + shortDay(r.since) : '') + (counts ? ' · ' + counts : '') + (r.hidden ? ' · ' + r.hidden + ' marked done' : ''),
+        card('Waiting to be let in', r.total + (r.since ? ' since ' + shortDay(r.since) : '') + (r.hidden ? ' · ' + r.hidden + ' marked done' : ''),
+          r.total ? funnel(r.counts) : null,
           table([['Who'], ['State'], ['Waiting', 'num'], ...(again ? [['Asked', 'num']] : []), ['They wrote'], ['Links they sent'], ['']], rows, 0, 'Nobody is waiting to be let in.'))];
     }, 'Waiting to be let in')];
 }
@@ -663,13 +717,23 @@ function noThread(e) {
 
 function threadView(t) {
   const box = h('div', { class: 'thread' });
-  let day = '';
+  let day = '', last = null;
   for (const m of t.messages || []) {
-    if (m.time && dayKey(m.time) !== day) { day = dayKey(m.time); box.append(h('div', { class: 'day' }, dayName(m.time))); }
-    box.append(h('div', { class: 'msg' + (m.from_me ? ' me' : '') },
-      !m.from_me && t.chat.kind === 'group' ? h('span', { class: 'who' }, avatar(m.sender, 'person'), m.sender) : null,
+    if (m.time && dayKey(m.time) !== day) { day = dayKey(m.time); last = null; box.append(h('div', { class: 'day' }, dayName(m.time))); }
+    // A run of messages from one person is one voice: named once, set close.
+    const from = m.from_me ? '' : m.sender || '?', same = from === last;
+    last = from;
+    box.append(h('div', { class: 'msg' + (m.from_me ? ' me' : '') + (same ? ' same' : '') },
+      !same && !m.from_me && t.chat.kind === 'group' ? h('span', { class: 'who' }, avatar(m.sender, 'person'), m.sender) : null,
       m.quote ? h('div', { class: 'quote' }, (m.quote.sender || '') + ': ', rich(clip(said(m.quote), 120))) : null,
-      rich(said(m)), h('span', { class: 'who', title: stamp(m.time) }, clock(m.time))));
+      rich(said(m)), h('span', { class: 'at', title: stamp(m.time) }, clock(m.time))));
+  }
+  // In a chat with one person, the end says whose move it is.
+  const end = (t.messages || []).slice(-1)[0];
+  if (end && end.time && t.chat.kind === 'person') {
+    const mark = move(!end.from_me);
+    mark.setAttribute('aria-hidden', 'true'); // the words beside it say it
+    box.append(h('div', { class: 'turn' + (end.from_me ? '' : ' you') }, mark, h('span', null, end.from_me ? 'Their move · you wrote ' : 'Your move · they wrote ', when(end.time, ' ago'))));
   }
   setTimeout(() => { box.scrollTop = box.scrollHeight; }, 0);
   return box;
@@ -682,16 +746,18 @@ function chats(jid) {
   const filters = h('div', null);
   const list = h('div', null, empty('Reading…'));
   const pane = h('div', null, jid ? null : card('Chat', '', empty('Pick a chat to read its last messages.', 'chat')));
+  // Whose move it is, in each chat the page knows it for: true is yours.
+  const turn = new Map();
   const key = { last: (a, b) => new Date(b.last_message) - new Date(a.last_message), messages: (a, b) => b.messages - a.messages, name: (a, b) => String(a.name || a.jid).localeCompare(String(b.name || b.jid)) };
   function drawList() {
     const rows = [...st.rows].sort(key[sort.value]);
     const more = st.rows.length >= st.limit && st.limit < 200 ? button('Show more', () => { st.limit = 200; fill(); })
       : st.rows.length >= 200 ? h('div', { class: 'hint' }, 'The newest 200 are shown: search by name to find others.') : null;
     put(list, table([['Chat'], ['Messages', 'num'], ['Last', 'num']],
-      rows.map((c) => ({ click: () => openThread(c.jid), sel: c.jid === jid, cells: [named(c.name || c.jid, c.kind), num(c.messages), aged(c.last_message, when(c.last_message))] })), 0, 'No chat matches.'), more);
+      rows.map((c) => ({ click: () => openThread(c.jid), sel: c.jid === jid, cells: [named(c.name || c.jid, c.kind, turn.has(c.jid) ? move(turn.get(c.jid)) : null), num(c.messages), aged(c.last_message, when(c.last_message))] })), 0, 'No chat matches.'), more);
   }
   function drawFilters() {
-    filters.replaceChildren(chips('Kind', [['', 'All'], ['person', 'People'], ['group', 'Groups'], ['channel', 'Channels'], ['broadcast', 'Broadcasts']], st.kind, (v) => { st.kind = v; drawFilters(); fill(); }));
+    filters.replaceChildren(chips('Kind', [['', 'All'], ['person', 'People', ic('person')], ['group', 'Groups', ic('people')], ['channel', 'Channels', ic('megaphone')], ['broadcast', 'Broadcasts', ic('broadcast')]], st.kind, (v) => { st.kind = v; drawFilters(); fill(); }));
   }
   async function fill() {
     const p = { limit: String(st.limit) };
@@ -713,19 +779,27 @@ function chats(jid) {
   }
   drawFilters();
   fill();
+  // The list reads without these two: a face gets its mark when they answer.
+  Promise.all([api('followup'), api('inbox')]).then(([theirs, yours]) => {
+    for (const w of theirs || []) turn.set(w.chat.jid, false);
+    for (const a of yours || []) turn.set(a.chat.jid, true);
+    if (st.rows.length) drawList();
+  }, () => { /* the marks are a help: the list is whole without them */ });
   // On a narrow screen an open chat is the whole page, with a way back to the list.
   return [h('div', { class: 'picker' + (jid ? ' open' : '') }, h('div', { class: 'bar' }, query, h('button', { on: { click: fill } }, ic('search'), 'Find'), sort), filters),
     h('div', { class: 'split' + (jid ? ' open' : '') }, card('Chats', '', list), pane)];
 }
 
 function copyButton(label, text) {
-  const b = h('button', { type: 'button', class: 'quiet' }, face(label, 'copy'));
+  const b = h('button', { type: 'button', class: 'quiet', title: label }, face(label, 'copy'));
   b.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(text); setFace(b, 'Copied', 'check'); } catch (e) { setFace(b, 'Copy failed', 'fail'); }
     setTimeout(() => setFace(b, label, 'copy'), 1500);
   });
   return b;
 }
+// A button that shows its drawing alone. Its word stays on it, unseen.
+const mini = (b) => { b.classList.add('icon'); b.title = b.textContent; return b; };
 const button = (label, fn, cls) => h('button', cls ? { type: 'button', class: cls, on: { click: fn } } : { type: 'button', on: { click: fn } }, face(label));
 
 // What the last action said, and Undo for a done mark. Errors are the command's own words.
@@ -816,13 +890,13 @@ function noLinkWhy(draft, phone, group) {
 function dropButton(draft) {
   const b = button('Drop', () => {
     if (b.dataset.armed !== '1') {
-      b.dataset.armed = '1'; setFace(b, 'Drop it?', 'trash');
-      setTimeout(() => { b.dataset.armed = ''; setFace(b, 'Drop', 'trash'); }, 4000);
+      b.dataset.armed = '1'; setFace(b, 'Drop it?', 'trash'); b.classList.remove('icon'); // the question is in words
+      setTimeout(() => { b.dataset.armed = ''; setFace(b, 'Drop', 'trash'); b.classList.add('icon'); }, 4000);
       return;
     }
     change('draft_drop', { id: draft.id });
   }, 'warn');
-  return b;
+  return mini(b);
 }
 
 // A draft: its text, Open in WhatsApp (or Copy text), Edit and Drop. The text is
@@ -834,7 +908,7 @@ function draftView(d, phone, group, clipAt) {
     const link = group ? null : draftLink(d, phone); // a group has no link, whatever phone it carries
     root.replaceChildren(
       h('div', { class: 'msg me' }, clipAt ? clip(d.text, clipAt) : d.text),
-      h('div', { class: 'acts' }, link, copyButton('Copy text', d.text), button('Edit', edit), dropButton(d)),
+      h('div', { class: 'acts' }, link, h('span', { class: 'acts' }, mini(copyButton('Copy text', d.text)), mini(button('Edit', edit)), dropButton(d))),
       ...(link ? [] : [h('div', { class: 'hint' }, noLinkWhy(d, phone, group))]));
   }
   function edit() {
@@ -854,7 +928,7 @@ function suggestionBox(s) {
     h('div', { class: 'hint' }, 'Suggested reply #' + s.id + (s.why ? ' (' + s.why + ')' : '') + ': not a draft until you accept it'),
     h('div', { class: 'msg me' }, s.text),
     h('div', { class: 'acts' }, button('Accept as a draft', () => change('suggest_accept', { id: s.id })),
-      copyButton('Copy text', s.text), button('Drop', () => change('suggest_drop', { id: s.id }), 'warn')));
+      h('span', { class: 'acts' }, mini(copyButton('Copy text', s.text)), mini(button('Drop', () => change('suggest_drop', { id: s.id }), 'warn')))));
 }
 
 let keyHandler = null;
@@ -907,9 +981,15 @@ function today() {
 }
 
 function todayView(t) {
-  const rows = t.rows || [];
+  const all = t.rows || [];
+  // A count chip shows only its kind; which one is pressed is in the address.
+  let only = (/^#\/today\/(\w+)/.exec(location.hash) || [])[1];
+  if (!all.some((r) => r.kind === only)) only = undefined;
+  const pick = () => (only ? all.filter((r) => r.kind === only) : all);
+  let rows = pick();
   const list = h('div', { class: 'queue' });
-  const detail = h('div', null, card('Pick a chat', '', h('p', { class: 'empty keysonly' }, ic('keyboard', 'big'), 'j k move · o opens · d done · ? all keys')));
+  const idle = () => card('Pick a chat', '', h('p', { class: 'empty keysonly' }, ic('keyboard', 'big'), 'j k move · o opens · d done · ? all keys'));
+  const detail = h('div', null, idle());
   const split = h('div', { class: 'split' }, card('Queue', h('span', { class: 'keysonly' }, ic('keyboard'), ' j k o ?'), list), detail);
   const narrow = () => window.matchMedia('(max-width: 900px)').matches;
   // A narrow screen shows the list or the chat, never one under the other.
@@ -936,7 +1016,13 @@ function todayView(t) {
           r.text ? h('div', { class: 'qtext' }, rich(clip(r.text, 150))) : null,
           facts.length ? h('div', { class: 'qfacts' }, facts.map(reason)) : null));
     });
+    // Where your moves end, the queue says so before the ones that wait on others.
+    const theirs = rows.findIndex((r) => r.kind === 'follow');
+    if (theirs > 0 && theirs < visible && rows.slice(theirs).every((r) => r.kind === 'follow')) {
+      els.splice(theirs, 0, h('div', { class: 'side' }, badge('follow', 'their move'), 'Their move: no answer yet'));
+    }
     if (rows.length > visible) els.push(button('Show ' + (rows.length - visible) + ' more', () => { visible = rows.length; paint(); }, 'more'));
+    if (only) els.push(button('Show all ' + all.length + ' chats', () => choose(only), 'more'));
     list.replaceChildren(...els);
   }
   async function show(i, asked) {
@@ -952,13 +1038,19 @@ function todayView(t) {
       chatActs(r.jid),
       copyButton('Copy name', r.chat || r.jid),
       plain || r.draft ? null : h('span', { class: 'hint' }, privateView ? 'Hidden in the private view: switch it off to open chats in WhatsApp.' : 'A group has no link of its own: open WhatsApp and search for this name.'));
+    // Where you are in the queue, and the way to the chat on either side.
+    const step = (to, art, label, key) => h('button', { type: 'button', class: 'quiet step', 'aria-label': label, title: label + ' (' + key + ')', disabled: to < 0 || to >= rows.length ? 'disabled' : false,
+      on: { click: () => show(to, true).then(() => { const b = detail.querySelector('.step[aria-label="' + label + '"]'); if (b && !b.disabled) b.focus(); }) } }, ic(art));
+    // Counted on its own side, so that "1 of 10" agrees with "10 chats need you".
+    const side = rows.filter((x) => (x.kind === 'follow') === (r.kind === 'follow'));
+    acts.append(h('span', { class: 'stepper' }, step(i - 1, 'prev', 'Previous chat', 'k'), h('span', null, (side.indexOf(r) + 1) + ' of ' + side.length), step(i + 1, 'next', 'Next chat', 'j')));
     const title = () => [avatar(r.chat || r.jid, r.group ? 'group' : 'person', badge(r.kind)), r.chat || r.jid], why = () => (r.why || []).map(reason);
     const extra = [];
     // The draft is the person's own text; r.text, the line that asks, is not.
     if (r.draft) extra.push(h('div', { class: 'draftbox' }, h('div', { class: 'hint' }, 'Draft #' + r.draft.id + ' (' + r.draft.status + (r.draft.campaign ? ', ' + r.draft.campaign : '') + ')'),
       draftView(r.draft, r.phone, r.group, 0)));
     if (r.suggestion) extra.push(suggestionBox(r.suggestion));
-    if ((r.links || []).length) extra.push(h('div', { class: 'draftbox' }, h('div', { class: 'hint' }, 'Links they sent (plain text: check them before you open one)'), (r.links || []).map((l, i) => h('div', null, h('code', null, l), ' ', linkTag((r.link_kinds || [])[i])))));
+    if ((r.links || []).length) extra.push(h('div', { class: 'draftbox' }, h('div', { class: 'hint' }, 'Links they sent (plain text: check them before you open one)'), (r.links || []).map((l, i) => h('div', null, linkText(l), ' ', linkTag((r.link_kinds || [])[i])))));
     detail.replaceChildren(backButton(), card(title(), why(), acts, ...extra, h('div', { class: 'hint' }, 'Reading…')));
     try {
       const th = await api('thread', { chat: r.jid, limit: '30' });
@@ -983,6 +1075,29 @@ function todayView(t) {
     else if (e.key === 'd' && cur >= 0) change('done', { chat: rows[cur].jid }, rows[cur].jid);
     else if (e.key === 's' && cur >= 0) change('done', { chat: rows[cur].jid, snooze: '1d' }, rows[cur].jid);
   });
+  // What kind of need, counted: the drawings the faces below wear, with their words.
+  const counts = t.counts || {};
+  const strip = h('div', { class: 'strip' });
+  function tally() {
+    strip.replaceChildren(...Object.keys(KINDS).filter((k) => counts[k]).map((k) => {
+      const body = [badge(k), h('b', null, num(counts[k])), KINDS[k][counts[k] === 1 ? 1 : 2]];
+      if (all.some((r) => r.kind === k)) return h('button', { type: 'button', class: 'count-chip', 'aria-pressed': String(only === k), title: only === k ? 'show every chat' : 'show only these', on: { click: () => choose(k) } }, body);
+      // None of this kind is in the queue: there is nothing to filter to.
+      return k === 'follow' ? h('a', { class: 'count-chip', href: '#/waiting' }, body) : h('span', { class: 'count-chip' }, body);
+    }));
+  }
+  function choose(k) {
+    only = only === k ? undefined : k;
+    history.replaceState(null, '', only ? '#/today/' + only : '#/today');
+    rows = pick();
+    cur = -1; shown++; visible = QUEUE_START;
+    split.classList.remove('open');
+    tally(); paint();
+    if (window.matchMedia('(min-width: 901px)').matches) show(0);
+    else detail.replaceChildren(idle());
+    const pressed = strip.querySelector('[aria-pressed=true]');
+    if (pressed) pressed.focus({ preventScroll: true });
+  }
   paint();
   if (keep && rows.length) {
     let i = rows.findIndex((x) => x.jid === keep.jid);
@@ -991,28 +1106,30 @@ function todayView(t) {
     if (i < 0) i = Math.min(Math.max(keep.idx, 0), rows.length - 1);
     show(i, same && keep.open);
   } else if (rows.length && window.matchMedia('(min-width: 901px)').matches) show(0); // a wide screen opens on the top chat; a narrow one waits for a tap
-  const counts = t.counts || {}, follows = counts.follow || 0;
+  tally();
   const age = t.snapshot_age_minutes;
   const old = age == null || age > 90; // the line under the header says since when
   const headline = t.need === 0 ? (old ? 'Nothing needed you in this copy' : 'All caught up') : t.need + (t.need === 1 ? ' chat needs' : ' chats need') + ' you';
-  // What kind of need, counted: the drawings the faces below wear, with their words.
-  const tally = Object.keys(KINDS).filter((k) => k !== 'follow' && counts[k]).map((k) => h('span', { class: 'count-chip' }, badge(k), h('b', null, num(counts[k])), KINDS[k][counts[k] === 1 ? 1 : 2]));
-  if (follows) tally.push(h('a', { class: 'count-chip', href: '#/waiting', title: follows + ' ha' + (follows === 1 ? 's' : 've') + ' not answered you' }, badge('follow'), h('b', null, num(follows)), KINDS.follow[1]));
   const top = h('div', { class: 'todayhead' }, h('div', null,
     h('div', { class: 'big' }, t.need === 0 && !old ? ic('ok', 'big') : null, headline),
     t.need === 0 ? h('div', { class: 'hint' }, old ? 'Newer messages are not in it.' : 'Nothing needs you right now.') : null,
-    tally.length ? h('div', { class: 'strip' }, tally) : null,
-    rows.length < t.total ? h('div', { class: 'hint' }, 'The top ' + rows.length + ' are shown.') : null));
-  return [top, rows.length ? split : null];
+    strip.childElementCount ? strip : null,
+    all.length < t.total ? h('div', { class: 'hint' }, 'The top ' + all.length + ' are shown.') : null));
+  return [top, all.length ? split : null];
 }
 
+// The phrase that made it a promise, marked where you wrote it.
+function markPhrase(text, phrase) {
+  const i = phrase ? text.toLowerCase().indexOf(String(phrase).toLowerCase()) : -1;
+  return i < 0 ? [text, phrase ? [' ', tag(phrase, '', 'flag')] : null] : [text.slice(0, i), h('mark', null, text.slice(i, i + phrase.length)), text.slice(i + phrase.length)];
+}
 function promises() {
   return [h('details', { class: 'howto' }, h('summary', null, 'How wa finds promises'),
       h('p', null, 'Messages where you said you would do something, and you have not written in that chat since. wa finds them by phrases ("I\'ll send", "îți trimit"), so some are not promises. Click a row to read the chat.')),
     later(api('promises'), (ps) => card('Promises still open', 'oldest first',
-      table([['Said'], ['Chat'], ['Your message'], ['Phrase']], [...(ps || [])].sort((a, b) => new Date(a.time) - new Date(b.time)).map((q) => ({
+      table([['Said'], ['Chat'], ['Your message']], [...(ps || [])].sort((a, b) => new Date(a.time) - new Date(b.time)).map((q) => ({
         click: () => openThread(q.chat_jid),
-        cells: [aged(q.time, when(q.time, ' ago')), named(q.chat || q.chat_jid, kindOf(q.chat_jid)), rich(clip(said(q), 160)), q.phrase ? tag(q.phrase, '', 'flag') : ''],
+        cells: [aged(q.time, when(q.time, ' ago')), named(q.chat || q.chat_jid, kindOf(q.chat_jid)), bubble(true, words(rich(clip(said(q), 160)), (s) => markPhrase(s, q.phrase)))],
       })), LIST_START, 'No open promises.')), 'Promises still open')];
 }
 
@@ -1045,7 +1162,7 @@ function search() {
   const day = (iso) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   function draw() {
     filters.replaceChildren(
-      chips('Who wrote it', [['any', 'Anyone'], ['me', 'You'], ['them', 'Them']], st.who, (v) => { st.who = v; draw(); }),
+      chips('Who wrote it', [['any', 'Anyone'], ['me', 'You', h('i', { class: 'sw me' })], ['them', 'Them', h('i', { class: 'sw' })]], st.who, (v) => { st.who = v; draw(); }),
       chips('How far back', [['', 'Any time'], ['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days'], ['365d', 'A year']], st.since, (v) => { st.since = v; if (st.text) go(); else draw(); }));
     if (st.found === null) return;
     const all = st.found;
@@ -1056,12 +1173,12 @@ function search() {
       const d = day(m.time);
       if (d !== last) { rows.push({ header: d }); last = d; }
       const line = rich(clip(said(m), 200));
-      rows.push({ click: () => openThread(m.chat_jid), cells: [clock(m.time), named(m.chat, kindOf(m.chat_jid)), m.from_me ? [ic('reply'), ' you'] : named(m.sender, 'person'),
-        Array.isArray(line) ? [line[0], highlight(line[1], st.text)] : highlight(line, st.text)] });
+      rows.push({ click: () => openThread(m.chat_jid), cells: [clock(m.time), named(m.chat, kindOf(m.chat_jid)),
+        bubble(m.from_me, !m.from_me && m.sender && m.sender !== m.chat ? h('span', { class: 'by' }, m.sender + ': ') : null, words(line, (s) => highlight(s, st.text)))] });
     }
     const more = all.length >= st.limit && st.limit < 200 ? button('Show more', () => { st.limit = 200; go(); }) : null;
     out.replaceChildren(card(shown.length + (shown.length === all.length ? '' : ' of ' + all.length) + ' newest matches', all.length >= 200 ? 'the newest 200: narrow it with the filters' : '',
-      table([['Time'], ['Chat'], ['From'], ['Text']], rows, 0, 'No message matches.'), more));
+      table([['Time'], ['Chat'], ['Message']], rows, 0, 'No message matches.'), more));
   }
   async function go() {
     const text = input.value.trim();

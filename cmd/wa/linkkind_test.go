@@ -432,8 +432,8 @@ func TestLinkTagsAreTextNotLinks(t *testing.T) {
 		}
 		if strings.Contains(l, "link_kinds") {
 			kindLines++
-			// The link itself goes in as a text child: of a div or a code element.
-			if !strings.Contains(l, "h('code', null, l)") && !strings.Contains(l, "h('div', { class: 'clip' }, l)") {
+			// The link itself goes in through linkText, which makes text alone.
+			if !strings.Contains(l, "linkText(l)") {
 				t.Errorf("app.js line %d: the link is not a plain text child:\n%s", i+1, l)
 			}
 			if !strings.Contains(l, "linkTag(") {
@@ -446,6 +446,17 @@ func TestLinkTagsAreTextNotLinks(t *testing.T) {
 				t.Errorf("linkTag is not a tag with the label:\n%s", l)
 			}
 		}
+	}
+	// linkText is a code element of three pieces of the link, the website's name
+	// in bold, and nothing that could open or fetch it.
+	body := funcBody(t, string(js), "linkText")
+	for _, bad := range []string{"h('a'", "createElement", "href", "location", "window.open", "innerHTML", "fetch(", "api(", "src:", "setAttribute"} {
+		if strings.Contains(body, bad) {
+			t.Errorf("linkText has %q", bad)
+		}
+	}
+	if !strings.Contains(body, "return h('code', { class: 'url' }, m[1] + m[2].slice(0, at), h('b', null, m[2].slice(at)), m[3]);") {
+		t.Errorf("linkText no longer puts the whole link in as text:\n%s", body)
 	}
 	if kindLines != 2 {
 		t.Errorf("link_kinds is read in %d places, want the two that show links", kindLines)
